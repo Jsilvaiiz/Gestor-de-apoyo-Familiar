@@ -4,6 +4,7 @@ import {
   Menu,
 } from "lucide-react";
 import SnippetAlertas from "./SnippetAlertas";
+import SnippetAlertasNinoSano from "./SnippetAlertasNinoSano";
 import type { Vista } from "./BarraLateral";
 import type { SesionProgramada } from "../utils/rutaRegular";
 
@@ -16,6 +17,7 @@ interface NavbarProps {
   onVolverAHoy: () => void;
   onIrASesion: (sesion: SesionProgramada) => void;
   onIrARecordatorio: (fecha: Date) => void;
+  onSeleccionarFamilia: (familiaId: string) => void;
 }
 
 export function Navbar({
@@ -27,6 +29,7 @@ export function Navbar({
   onVolverAHoy,
   onIrASesion,
   onIrARecordatorio,
+  onSeleccionarFamilia,
 }: NavbarProps) {
   const formatoFecha = (fecha: Date) => {
     const dia = fecha.getDate();
@@ -85,6 +88,9 @@ export function Navbar({
         <SnippetAlertas
           onSeleccionarSesion={onIrASesion}
           onSeleccionarRecordatorio={onIrARecordatorio}
+        />
+        <SnippetAlertasNinoSano
+          onSeleccionarFamilia={onSeleccionarFamilia}
         />
       </div>
 

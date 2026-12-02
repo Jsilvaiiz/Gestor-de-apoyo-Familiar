@@ -7,6 +7,7 @@ import {
   useRef,
   useState,
   type FormEvent,
+  type CSSProperties,
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from 'react'
@@ -18,6 +19,7 @@ import {
   guardarRecordatorioCalendario,
   leerRecordatoriosCalendario,
   moverRecordatorioCalendario,
+  COLOR_RECORDATORIO_PREDETERMINADO,
   type RecordatorioCalendario,
 } from '../utils/recordatoriosCalendario'
 import type { SesionProgramada } from '../utils/rutaRegular'
@@ -47,6 +49,16 @@ function toDateKey(date: Date) {
   return `${year}-${month}-${day}`
 }
 
+function colorTexto(color: string) {
+  const canales = [0, 2, 4].map((inicio) => {
+    const canal = Number.parseInt(color.slice(inicio + 1, inicio + 3), 16) / 255
+    return canal <= 0.04045 ? canal / 12.92 : ((canal + 0.055) / 1.055) ** 2.4
+  })
+  const luminancia =
+    0.2126 * canales[0] + 0.7152 * canales[1] + 0.0722 * canales[2]
+  return luminancia > 0.179 ? '#18181b' : '#ffffff'
+}
+
 export function useRecordatoriosCalendario() {
   const context = useContext(RecordatoriosCalendarioContext)
   if (!context) {
@@ -74,6 +86,7 @@ export function RecordatoriosCalendarioProvider({
   const [editorAbierto, setEditorAbierto] = useState(false)
   const [titulo, setTitulo] = useState('')
   const [comentario, setComentario] = useState('')
+  const [color, setColor] = useState(COLOR_RECORDATORIO_PREDETERMINADO)
   const [familiaId, setFamiliaId] = useState('')
   const [etiquetasSeleccionadas, setEtiquetasSeleccionadas] = useState<string[]>([])
   const [mostrarSelectorEtiquetas, setMostrarSelectorEtiquetas] = useState(false)
@@ -141,6 +154,7 @@ export function RecordatoriosCalendarioProvider({
       setRecordatorioEditando(recordatorio ?? null)
       setTitulo(recordatorio?.titulo ?? '')
       setComentario(recordatorio?.comentario ?? '')
+      setColor(recordatorio?.color ?? COLOR_RECORDATORIO_PREDETERMINADO)
       setFamiliaId(recordatorio?.familiaId ?? '')
       setEtiquetasSeleccionadas(recordatorio?.etiquetas ?? [])
       setMostrarSelectorEtiquetas(false)
@@ -182,6 +196,7 @@ export function RecordatoriosCalendarioProvider({
         fecha: fechaEditor,
         titulo,
         comentario,
+        color,
         familiaId: familiaId || undefined,
         etiquetas: etiquetasSeleccionadas,
       })
@@ -292,6 +307,28 @@ export function RecordatoriosCalendarioProvider({
                 onChange={(event) => setTitulo(event.target.value)}
                 className="w-full rounded border border-zinc-600 !bg-zinc-800 px-2 py-1.5 text-sm !text-white"
               />
+            </label>
+            <label className="flex items-center justify-between gap-3 text-xs text-zinc-300">
+              <span>Color del recordatorio</span>
+              <span className="flex items-center gap-2">
+                <input
+                  type="color"
+                  aria-label="Elegir color del recordatorio"
+                  value={color}
+                  onChange={(event) => setColor(event.target.value)}
+                  className="h-8 w-10 cursor-pointer border border-zinc-600 bg-zinc-800 p-0.5"
+                />
+                <span
+                  className="max-w-28 truncate border px-2 py-1 font-medium"
+                  style={{
+                    backgroundColor: color,
+                    color: colorTexto(color),
+                    borderColor: color,
+                  }}
+                >
+                  {titulo.trim() || 'Vista previa'}
+                </span>
+              </span>
             </label>
             <div className="space-y-2">
               <div className="flex items-center justify-between gap-2">
@@ -508,6 +545,9 @@ export function RecordatorioDiaCalendario({
   } | null>(null)
   const [edicionInlineAbierta, setEdicionInlineAbierta] = useState(false)
   const [comentarioInline, setComentarioInline] = useState(recordatorio.comentario)
+  const [colorInline, setColorInline] = useState(
+    recordatorio.color ?? COLOR_RECORDATORIO_PREDETERMINADO
+  )
   const [etiquetasInline, setEtiquetasInline] = useState(recordatorio.etiquetas)
   const [mostrarSelectorInline, setMostrarSelectorInline] = useState(false)
   const [etiquetaInlineParaAgregar, setEtiquetaInlineParaAgregar] = useState('')
@@ -549,13 +589,25 @@ export function RecordatorioDiaCalendario({
     const encontrada = catalogoEtiquetas.find((etiqueta) => etiqueta.id === id)
     return encontrada ?? { id, nombre: id, color: '#52525b', activa: true }
   })
+  const colorRecordatorio =
+    recordatorio.color ?? COLOR_RECORDATORIO_PREDETERMINADO
+  const estilosColorRecordatorio = {
+    '--recordatorio-color': colorRecordatorio,
+    '--recordatorio-text-color': colorTexto(colorRecordatorio),
+  } as CSSProperties
 
   useEffect(() => {
     setComentarioInline(recordatorio.comentario)
+    setColorInline(recordatorio.color ?? COLOR_RECORDATORIO_PREDETERMINADO)
     setEtiquetasInline(recordatorio.etiquetas ?? [])
     setEdicionInlineAbierta(false)
     setErrorInline('')
-  }, [recordatorio.id, recordatorio.comentario, recordatorio.etiquetas])
+  }, [
+    recordatorio.id,
+    recordatorio.comentario,
+    recordatorio.color,
+    recordatorio.etiquetas,
+  ])
 
   async function guardarEdicionInline() {
     if (guardandoInline) return
@@ -570,6 +622,7 @@ export function RecordatorioDiaCalendario({
       await guardarRecordatorio({
         ...recordatorio,
         comentario: comentarioInline,
+        color: colorInline,
         etiquetas: etiquetasInline,
       })
       setEdicionInlineAbierta(false)
@@ -669,6 +722,7 @@ export function RecordatorioDiaCalendario({
               ? '!min-h-[18px] !py-0.5 !text-[7px] !leading-[8px]'
               : '!py-1 !text-[9px] !leading-[10px]'
           }`}
+          style={estilosColorRecordatorio}
         >
           <span className="flex min-w-0 flex-col items-start gap-0.5 leading-tight">
             <span className="block w-full truncate font-semibold">
@@ -693,6 +747,7 @@ export function RecordatorioDiaCalendario({
           role="group"
           aria-label="Vista previa y edición del recordatorio"
           className={`calendar-reminder-preview pointer-events-auto absolute top-1/2 z-[80] hidden max-h-[70vh] w-60 max-w-[75vw] -translate-y-1/2 overflow-y-auto rounded-lg border p-3 text-left shadow-xl group-hover/recordatorio:block group-focus-within/recordatorio:block ${alineacionVistaPrevia}`}
+          style={{ borderLeftColor: colorRecordatorio }}
         >
           <div className="flex items-start justify-between gap-2">
             <p className="min-w-0 break-words text-xs font-semibold leading-snug">
@@ -727,6 +782,16 @@ export function RecordatorioDiaCalendario({
                 onChange={(event) => setComentarioInline(event.target.value)}
                 className="w-full resize-y rounded border border-zinc-600 !bg-zinc-800 px-2 py-1 text-xs !text-white"
               />
+              <label className="flex items-center justify-between gap-2 text-[10px] font-medium">
+                Color del recordatorio
+                <input
+                  type="color"
+                  aria-label="Cambiar color del recordatorio"
+                  value={colorInline}
+                  onChange={(event) => setColorInline(event.target.value)}
+                  className="h-7 w-9 cursor-pointer border border-zinc-600 bg-zinc-800 p-0.5"
+                />
+              </label>
               <div className="flex flex-wrap gap-1">
                 {etiquetasInline.map((id) => {
                   const etiqueta = catalogoEtiquetas.find(
@@ -825,6 +890,9 @@ export function RecordatorioDiaCalendario({
                   type="button"
                   onClick={() => {
                     setComentarioInline(recordatorio.comentario)
+                    setColorInline(
+                      recordatorio.color ?? COLOR_RECORDATORIO_PREDETERMINADO
+                    )
                     setEtiquetasInline(recordatorio.etiquetas ?? [])
                     setEdicionInlineAbierta(false)
                     setErrorInline('')
@@ -854,6 +922,9 @@ export function RecordatorioDiaCalendario({
                   aria-label="Editar comentario y etiquetas"
                   onClick={() => {
                     setComentarioInline(recordatorio.comentario)
+                    setColorInline(
+                      recordatorio.color ?? COLOR_RECORDATORIO_PREDETERMINADO
+                    )
                     setEtiquetasInline(recordatorio.etiquetas ?? [])
                     setEdicionInlineAbierta(true)
                   }}
@@ -884,7 +955,11 @@ export function RecordatorioDiaCalendario({
         <span
           aria-hidden="true"
           className="calendar-reminder-chip pointer-events-none fixed z-[100] -translate-y-1/2 rounded-sm px-2 py-1 text-[10px] font-medium shadow-xl"
-          style={{ left: posicionArrastre.x + 12, top: posicionArrastre.y + 12 }}
+          style={{
+            ...estilosColorRecordatorio,
+            left: posicionArrastre.x + 12,
+            top: posicionArrastre.y + 12,
+          }}
         >
           {recordatorio.titulo}
         </span>

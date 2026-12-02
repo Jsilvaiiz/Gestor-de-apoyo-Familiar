@@ -19,6 +19,8 @@ function App() {
   const [familiaDetalleId, setFamiliaDetalleId] = useState<string | null>(null);
   const [barraLateralAbierta, setBarraLateralAbierta] = useState(false);
   const [errorMigracion, setErrorMigracion] = useState("");
+  const [familiasSeleccionadasCalendario, setFamiliasSeleccionadasCalendario] =
+    useState<string[] | null>(null);
 
   useEffect(() => {
     void migrarEtiquetasAntiguas().catch((error) => {
@@ -91,6 +93,7 @@ function App() {
           setMesVisible(new Date(fecha.getFullYear(), fecha.getMonth(), 1))
           setVista("calendario")
         }}
+        onSeleccionarFamilia={abrirFichaFamilia}
       />
 
       {errorMigracion && (
@@ -108,6 +111,7 @@ function App() {
           abierta={barraLateralAbierta}
           anchoFlexible={vista === "calendario"}
           vistaActual={vista}
+          familiasSeleccionadas={familiasSeleccionadasCalendario}
           onCambiarVista={setVista}
           onCerrar={() => setBarraLateralAbierta(false)}
           onIrASesion={irASesion}
@@ -126,6 +130,8 @@ function App() {
             onSelectDate={setFechaSeleccionada}
             visibleMonth={mesVisible}
             onVisibleMonthChange={setMesVisible}
+            familiasSeleccionadas={familiasSeleccionadasCalendario}
+            onFamiliasSeleccionadasChange={setFamiliasSeleccionadasCalendario}
             onVerFichaFamilia={abrirFichaFamilia}
           />
         ) : vista === "FamiliaList" ? (
@@ -146,6 +152,7 @@ function App() {
         ) : vista === "VisitasList" ? (
           <VisitasList
             onSeleccionarSesion={irASesion}
+            familiasSeleccionadas={familiasSeleccionadasCalendario}
           />
         ) : null}
 

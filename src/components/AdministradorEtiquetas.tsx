@@ -261,25 +261,27 @@ export default function AdministradorEtiquetas() {
   const cantidadActivas = etiquetas.filter(
     (e) => e.activa
   ).length;
+  const cantidadInactivas = etiquetas.length - cantidadActivas;
 
   return (
     <section className="mx-auto max-w-3xl p-6 text-left text-white">
 
-      <h2 className="mb-2 text-2xl font-bold">
-        Administrador de etiquetas
-      </h2>
-
-      <p className="mb-6 text-sm text-zinc-400">
-        Crea y organiza etiquetas para clasificar familias
-        según sus necesidades de seguimiento.
-      </p>
+      <header className="mb-6">
+        <h2 className="border-l-2 border-[var(--accent-button)] pl-3 text-xl font-bold">
+          Administrador de etiquetas
+        </h2>
+        <p className="mt-2 text-sm text-zinc-400">
+          Crea y organiza etiquetas para clasificar familias según sus necesidades
+          de seguimiento.
+        </p>
+      </header>
 
       {/* CREAR NUEVA ETIQUETA */}
       <form
         onSubmit={agregarEtiqueta}
-        className="mb-6 rounded-xl border border-zinc-700 bg-zinc-900 p-5"
+        className="mb-6 border border-zinc-700 bg-zinc-900 p-4"
       >
-        <h3 className="mb-4 text-lg font-semibold">
+        <h3 className="mb-4 border-l-2 border-[var(--accent-button)] pl-3 text-lg font-bold">
           Crear nueva etiqueta
         </h3>
 
@@ -296,7 +298,7 @@ export default function AdministradorEtiquetas() {
           maxLength={50}
           onChange={(e) => setNombre(e.target.value)}
           placeholder="Ej. Contacto pendiente"
-          className="mb-5 w-full rounded-lg bg-zinc-800 p-3"
+          className="mb-5 w-full border border-zinc-700 bg-zinc-800 p-2.5"
           required
         />
 
@@ -371,29 +373,53 @@ export default function AdministradorEtiquetas() {
       )}
 
       {/* ADMINISTRAR ETIQUETAS */}
-      <div className="rounded-xl border border-zinc-700 bg-zinc-900 p-5">
+      <div className="border border-zinc-700 bg-zinc-900 p-4">
 
-        <h3 className="mb-4 text-lg font-semibold">
+        <h3 className="mb-4 border-l-2 border-[var(--accent-button)] pl-3 text-lg font-bold">
           Mis etiquetas
         </h3>
 
-        <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-          <p className="text-sm text-zinc-400">
-            {cantidadActivas} etiquetas disponibles
-          </p>
-
-          <label className="flex cursor-pointer items-center gap-2 text-sm text-zinc-300">
-            <input
-              type="checkbox"
-              checked={mostrarInactivas}
-              onChange={(e) => {
-                setMostrarInactivas(e.target.checked);
-                setMenuAbierto(null);
-              }}
-              className="h-4 w-4"
-            />
-            Ver desactivadas
-          </label>
+        <div
+          className="mb-5 flex border-b border-zinc-700"
+          role="group"
+          aria-label="Filtrar etiquetas"
+        >
+          <button
+            type="button"
+            aria-pressed={!mostrarInactivas}
+            onClick={() => {
+              setMostrarInactivas(false);
+              setMenuAbierto(null);
+            }}
+            className={`mr-5 border-b-2 px-1 pb-2 text-sm ${
+              !mostrarInactivas
+                ? "border-[var(--accent-button)] font-semibold text-white"
+                : "border-transparent text-zinc-400 hover:text-zinc-200"
+            }`}
+          >
+            Activas{" "}
+            <span className="ml-1 text-xs text-zinc-400">
+              {cantidadActivas}
+            </span>
+          </button>
+          <button
+            type="button"
+            aria-pressed={mostrarInactivas}
+            onClick={() => {
+              setMostrarInactivas(true);
+              setMenuAbierto(null);
+            }}
+            className={`border-b-2 px-1 pb-2 text-sm ${
+              mostrarInactivas
+                ? "border-[var(--accent-button)] font-semibold text-white"
+                : "border-transparent text-zinc-400 hover:text-zinc-200"
+            }`}
+          >
+            Desactivadas{" "}
+            <span className="ml-1 text-xs text-zinc-400">
+              {cantidadInactivas}
+            </span>
+          </button>
         </div>
 
         {cargando ? (
@@ -410,7 +436,8 @@ export default function AdministradorEtiquetas() {
             {etiquetasVisibles.map((etiqueta) => (
               <div
                 key={etiqueta.id}
-                className="relative rounded-lg border border-zinc-700 bg-zinc-800 p-3"
+                className="relative border border-zinc-700 border-l-2 bg-zinc-800 p-3"
+                style={{ borderLeftColor: etiqueta.color }}
               >
 
                 {editandoId === etiqueta.id ? (
@@ -589,12 +616,6 @@ export default function AdministradorEtiquetas() {
           </div>
         )}
 
-        {!mostrarInactivas &&
-          etiquetas.some((e) => !e.activa) && (
-            <p className="mt-4 text-xs text-zinc-500">
-              Hay etiquetas desactivadas ocultas.
-            </p>
-          )}
       </div>
     </section>
   );

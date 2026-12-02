@@ -27,6 +27,8 @@ export interface Familia {
   telefono: string;
   direccion: string;
   ninoSano: boolean;
+  ninoSanoAcreditado: boolean;
+  fechaInicioAcreditacionNinoSano?: string;
   fechaInicio?: string;
   sesionesReprogramadas?: SesionReprogramada[];
   sesionesRealizadas?: string[];
@@ -64,9 +66,17 @@ function esFechaValida(fecha: string): boolean {
   );
 }
 
-type FamiliaPersistida = Omit<Familia, "numeroFamilia" | "ninoSano"> & {
+type FamiliaPersistida = Omit<
+  Familia,
+  | "numeroFamilia"
+  | "ninoSano"
+  | "ninoSanoAcreditado"
+  | "fechaInicioAcreditacionNinoSano"
+> & {
   numeroFamilia?: unknown;
   ninoSano?: unknown;
+  ninoSanoAcreditado?: unknown;
+  fechaInicioAcreditacionNinoSano?: unknown;
 };
 
 function esFamiliaPersistida(valor: unknown): valor is FamiliaPersistida {
@@ -190,9 +200,21 @@ function normalizarFamilias(datos: unknown[]): {
 
     const ninoSano =
       typeof familia.ninoSano === "boolean" ? familia.ninoSano : false;
+    const ninoSanoAcreditado =
+      typeof familia.ninoSanoAcreditado === "boolean"
+        ? familia.ninoSanoAcreditado
+        : false;
+    const fechaInicioAcreditacionNinoSano =
+      typeof familia.fechaInicioAcreditacionNinoSano === "string" &&
+      esFechaValida(familia.fechaInicioAcreditacionNinoSano)
+        ? familia.fechaInicioAcreditacionNinoSano
+        : undefined;
     if (
       familia.numeroFamilia !== numeroFamilia ||
-      familia.ninoSano !== ninoSano
+      familia.ninoSano !== ninoSano ||
+      familia.ninoSanoAcreditado !== ninoSanoAcreditado ||
+      familia.fechaInicioAcreditacionNinoSano !==
+        fechaInicioAcreditacionNinoSano
     ) {
       actualizadas = true;
     }
@@ -201,6 +223,8 @@ function normalizarFamilias(datos: unknown[]): {
       ...familia,
       numeroFamilia,
       ninoSano,
+      ninoSanoAcreditado,
+      fechaInicioAcreditacionNinoSano,
     } as Familia;
     const migracionComentarios = migrarComentariosVisita(familiaNormalizada);
     if (migracionComentarios.actualizadas) actualizadas = true;

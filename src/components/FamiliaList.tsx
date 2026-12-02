@@ -155,6 +155,16 @@ export default function FamiliaList({
     if (!editando) return;
 
     try {
+      if (
+        editando.ninoSano &&
+        !editando.ninoSanoAcreditado &&
+        !editando.fechaInicioAcreditacionNinoSano
+      ) {
+        throw new Error(
+          "Ingresa la fecha de inicio del período de acreditación de Niño sano."
+        );
+      }
+
       const actuales = await leerFamilias();
       const actual = actuales.find(
         (familia) => familia.id === editando.id
@@ -174,6 +184,14 @@ export default function FamiliaList({
         fechaInicio: editando.fechaInicio,
         primerMesASL: editando.primerMesASL ?? 5,
         ninoSano: editando.ninoSano,
+        ninoSanoAcreditado:
+          editando.ninoSano && editando.ninoSanoAcreditado,
+        fechaInicioAcreditacionNinoSano:
+          editando.ninoSano &&
+          !editando.ninoSanoAcreditado &&
+          editando.fechaInicioAcreditacionNinoSano
+            ? editando.fechaInicioAcreditacionNinoSano
+            : undefined,
       });
 
       setEditando(null);
@@ -219,28 +237,18 @@ export default function FamiliaList({
     return [...partes].reverse().join("/");
   }
 
-  function formatearFechaObservacion(fecha: string) {
-    const valor = new Date(fecha);
-
-    if (Number.isNaN(valor.getTime())) {
-      return "Fecha no disponible";
-    }
-
-    return valor.toLocaleDateString("es-CL");
-  }
-
   return (
     <section className="p-6 text-left text-white">
 
       {/* ENCABEZADO */}
-      <div className="mb-5 text-center">
-        <h2 className="text-xl font-bold">
-          Familias registradas
+      <div className="mb-5">
+        <h2 className="border-l-2 border-[var(--accent-button)] pl-3 text-xl font-bold text-white">
+          Administrar familias
         </h2>
 
         <p className="mt-1 text-sm text-zinc-400">
-          Consulta la información y selecciona una familia
-          para gestionar sus registros.
+          Busca una familia y abre sus secciones para gestionar datos,
+          etiquetas y observaciones.
         </p>
       </div>
 
@@ -309,26 +317,17 @@ export default function FamiliaList({
 
           {filtradas.map((familia) => {
             const abierta = familiaAbierta === familia.id;
-            const etiquetas = familia.etiquetas ?? [];
-
-            const observacionesOrdenadas = [
-              ...(familia.observaciones ?? []),
-            ].sort(
-              (a, b) =>
-                new Date(b.fechaCreacion).getTime() -
-                new Date(a.fechaCreacion).getTime()
-            );
-
-            const ultimaObservacion =
-              observacionesOrdenadas[0];
-
-            const cantidadObservaciones =
-              observacionesOrdenadas.length;
+            const cantidadEtiquetas = (familia.etiquetas ?? []).length;
+            const cantidadObservaciones = (familia.observaciones ?? []).length;
 
             return (
               <article
                 key={familia.id}
-                className="overflow-hidden rounded-xl border border-zinc-700 bg-zinc-900"
+                className={`overflow-hidden border bg-zinc-900 ${
+                  abierta
+                    ? "border-[var(--accent-button)]"
+                    : "border-zinc-700"
+                }`}
               >
 
                 {/* RESUMEN VISIBLE */}
@@ -341,83 +340,40 @@ export default function FamiliaList({
                   onClick={() =>
                     alternarFamilia(familia.id)
                   }
-                  className="flex w-full items-start justify-between gap-4 !border-0 !bg-transparent p-4 text-left !shadow-none hover:!bg-zinc-800"
+                  className="flex w-full items-center justify-between gap-4 !border-0 !bg-transparent p-4 text-left !shadow-none hover:!bg-zinc-800"
                 >
                   <div className="min-w-0 flex-1">
-
-                    <h3 className="font-semibold">
-                      {familia.nombre}
-                    </h3>
-
-                    <div className="mt-1 space-y-1 text-sm text-zinc-400">
-                      <p>ID familiar: {familia.numeroFamilia}</p>
-                      <p>Niño sano: {familia.ninoSano ? "Sí" : "No"}</p>
-                      <p>
-                        Representante: {familia.representante}
-                      </p>
-
-                      <p>
-                        Teléfono:{" "}
-                        {familia.telefono || "Sin registrar"}
-                      </p>
-
-                      <p>
-                        Dirección:{" "}
-                        {familia.direccion || "Sin registrar"}
-                      </p>
-
-                      <p>
-                        Fecha de ingreso:{" "}
-                        {formatearFecha(familia.fechaInicio)}
-                      </p>
-
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                      <h3 className="text-base font-semibold text-white">
+                        {familia.nombre}
+                      </h3>
+                      <span className="text-xs text-zinc-500">
+                        N.º {familia.numeroFamilia}
+                      </span>
                     </div>
-
-
-                    {/* ETIQUETAS DEL RESUMEN */}
-                    {etiquetas.length > 0 && (
-                      <div className="mt-3 flex flex-wrap gap-2">
-                        {etiquetas.map((valor, indice) => {
-                          const etiqueta =
-                            obtenerEtiqueta(valor);
-
-                          return (
-                            <span
-                              key={`${valor}-${indice}`}
-                              className="rounded-full px-3 py-1 text-xs text-white"
-                              style={{
-                                backgroundColor:
-                                  etiqueta?.color ?? "#52525b",
-                              }}
-                            >
-                              {etiqueta?.nombre ?? valor}
-                            </span>
-                          );
-                        })}
-                      </div>
-                    )}
-
-                    {/* ÚLTIMA OBSERVACIÓN */}
-                    {ultimaObservacion && (
-                      <div className="mt-3 rounded-lg bg-zinc-800 px-3 py-2">
-                        <p className="mb-1 text-xs font-semibold text-zinc-400">
-                          Última observación ·{" "}
-                          {formatearFechaObservacion(
-                            ultimaObservacion.fechaCreacion
-                          )}
-                        </p>
-
-                        <p className="line-clamp-2 break-words text-sm text-zinc-200">
-                          {ultimaObservacion.texto}
-                        </p>
-                      </div>
-                    )}
-
+                    <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
+                      <span className="text-zinc-300">
+                        {familia.representante || "Sin representante"}
+                      </span>
+                      <span
+                        className={
+                          familia.ninoSano
+                            ? "border-l border-emerald-500/60 pl-2 text-emerald-300"
+                            : "border-l border-zinc-600 pl-2 text-zinc-500"
+                        }
+                      >
+                        {familia.ninoSano ? "Niño sano" : "Sin Niño sano"}
+                      </span>
+                      <span className="text-zinc-500">
+                        {cantidadEtiquetas}{" "}
+                        {cantidadEtiquetas === 1 ? "etiqueta" : "etiquetas"}
+                      </span>
+                    </div>
                   </div>
 
                   <div className="flex shrink-0 items-center gap-3 pt-1">
 
-                    <span className="hidden text-xs text-zinc-400 sm:block">
+                    <span className="hidden text-xs text-zinc-500 sm:block">
                       {cantidadObservaciones}{" "}
                       {cantidadObservaciones === 1
                         ? "observación"
@@ -435,60 +391,86 @@ export default function FamiliaList({
                 {/* OPCIONES DE LA FAMILIA */}
                 {abierta && (
                   <div className="border-t border-zinc-700 p-4">
-
-                    <div className="mb-4 flex flex-wrap gap-2">
+                    <div className="mb-4 flex flex-wrap items-end justify-between gap-3 border-b border-zinc-700">
+                      <div
+                        role="group"
+                        aria-label={`Secciones de ${familia.nombre}`}
+                        className="flex flex-wrap gap-2"
+                      >
 
                       <button
                         type="button"
+                        aria-pressed={seccionAbierta === "etiquetas"}
                         onClick={() =>
                           cambiarSeccion("etiquetas", familia)
                         }
-                        className={`flex items-center gap-2 rounded-lg px-4 py-2 text-sm ${
+                        style={{
+                          borderBottomColor:
+                            seccionAbierta === "etiquetas"
+                              ? "var(--accent-button)"
+                              : "transparent",
+                        }}
+                        className={`!flex items-center gap-2 !rounded-none !border-x-0 !border-t-0 !border-b-2 !border-solid !bg-transparent !px-3 !py-2 !text-sm !shadow-none ${
                           seccionAbierta === "etiquetas"
-                            ? "bg-blue-700 text-white"
-                            : "bg-zinc-800 text-zinc-200 hover:bg-zinc-700"
+                            ? "!text-white"
+                            : "!text-zinc-400 hover:!text-white"
                         }`}
                       >
                         <Tags size={16} />
-                        Etiquetas
+                        Etiquetas <span className="text-[10px] opacity-70">{cantidadEtiquetas}</span>
                       </button>
 
                       <button
                         type="button"
+                        aria-pressed={seccionAbierta === "observaciones"}
                         onClick={() =>
                           cambiarSeccion(
                             "observaciones",
                             familia
                           )
                         }
-                        className={`flex items-center gap-2 rounded-lg px-4 py-2 text-sm ${
+                        style={{
+                          borderBottomColor:
+                            seccionAbierta === "observaciones"
+                              ? "var(--accent-button)"
+                              : "transparent",
+                        }}
+                        className={`!flex items-center gap-2 !rounded-none !border-x-0 !border-t-0 !border-b-2 !border-solid !bg-transparent !px-3 !py-2 !text-sm !shadow-none ${
                           seccionAbierta === "observaciones"
-                            ? "bg-blue-700 text-white"
-                            : "bg-zinc-800 text-zinc-200 hover:bg-zinc-700"
+                            ? "!text-white"
+                            : "!text-zinc-400 hover:!text-white"
                         }`}
                       >
                         <MessageSquareText size={16} />
-                        Observaciones
+                        Observaciones <span className="text-[10px] opacity-70">{cantidadObservaciones}</span>
                       </button>
 
                       <button
                         type="button"
+                        aria-pressed={seccionAbierta === "editar"}
                         onClick={() =>
                           cambiarSeccion("editar", familia)
                         }
-                        className={`flex items-center gap-2 rounded-lg px-4 py-2 text-sm ${
+                        style={{
+                          borderBottomColor:
+                            seccionAbierta === "editar"
+                              ? "var(--accent-button)"
+                              : "transparent",
+                        }}
+                        className={`!flex items-center gap-2 !rounded-none !border-x-0 !border-t-0 !border-b-2 !border-solid !bg-transparent !px-3 !py-2 !text-sm !shadow-none ${
                           seccionAbierta === "editar"
-                            ? "bg-blue-700 text-white"
-                            : "bg-zinc-800 text-zinc-200 hover:bg-zinc-700"
+                            ? "!text-white"
+                            : "!text-zinc-400 hover:!text-white"
                         }`}
                       >
                         <Pencil size={16} />
                         Editar datos
                       </button>
+                      </div>
                       <button
                         type="button"
                         onClick={() => onVerFicha(familia.id)}
-                        className="flex items-center gap-2 border border-zinc-700 bg-zinc-800 px-4 py-2 text-sm text-zinc-200 hover:bg-zinc-700"
+                        className="mb-1 inline-flex items-center gap-2 border border-zinc-700 bg-neutral-900 px-3 py-2 text-sm text-zinc-200 hover:bg-zinc-800"
                       >
                         <FileText size={16} aria-hidden="true" />
                         Ficha completa
@@ -596,16 +578,71 @@ export default function FamiliaList({
                               <input
                                 type="checkbox"
                                 checked={editando.ninoSano}
-                                onChange={(e) =>
+                                onChange={(e) => {
+                                  const tieneNinoSano = e.target.checked;
                                   setEditando({
                                     ...editando,
-                                    ninoSano: e.target.checked,
-                                  })
-                                }
+                                    ninoSano: tieneNinoSano,
+                                    ninoSanoAcreditado: tieneNinoSano
+                                      ? editando.ninoSanoAcreditado
+                                      : false,
+                                    fechaInicioAcreditacionNinoSano:
+                                      tieneNinoSano
+                                        ? editando.fechaInicioAcreditacionNinoSano
+                                        : undefined,
+                                  });
+                                }}
                                 className="h-4 w-4 accent-sky-600"
                               />
                               Niño sano
                             </label>
+
+                            {editando.ninoSano && (
+                              <>
+                                <label className="flex items-center gap-2 text-sm">
+                                  <input
+                                    type="checkbox"
+                                    checked={editando.ninoSanoAcreditado}
+                                    onChange={(e) =>
+                                      setEditando({
+                                        ...editando,
+                                        ninoSanoAcreditado: e.target.checked,
+                                      })
+                                    }
+                                    className="h-4 w-4 accent-emerald-600"
+                                  />
+                                  Acreditó Niño sano
+                                </label>
+
+                                {!editando.ninoSanoAcreditado && (
+                                  <label className="block text-sm">
+                                    Inicio del período de acreditación
+                                    <input
+                                      type="date"
+                                      value={
+                                        editando.fechaInicioAcreditacionNinoSano ??
+                                        ""
+                                      }
+                                      onChange={(e) =>
+                                        setEditando({
+                                          ...editando,
+                                          fechaInicioAcreditacionNinoSano:
+                                            e.target.value || undefined,
+                                        })
+                                      }
+                                      onClick={(e) =>
+                                        e.currentTarget.showPicker?.()
+                                      }
+                                      style={{ colorScheme: "dark" }}
+                                      className="mt-1 block w-full rounded-lg bg-zinc-800 p-2"
+                                    />
+                                    <span className="mt-1 block text-xs text-zinc-400">
+                                      El vencimiento se calcula dos meses después.
+                                    </span>
+                                  </label>
+                                )}
+                              </>
+                            )}
 
                             {mensajeEdicion && (
                               <p className="text-sm text-red-400">

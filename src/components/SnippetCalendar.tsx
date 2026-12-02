@@ -35,6 +35,8 @@ interface SnippetCalendarProps {
   onSelectDate: (date: Date) => void;
   visibleMonth: Date;
   onVisibleMonthChange: (month: Date) => void;
+  familiasSeleccionadas: string[] | null;
+  onFamiliasSeleccionadasChange: (familias: string[] | null) => void;
   onVerFichaFamilia: (familiaId: string) => void;
 }
 
@@ -50,6 +52,8 @@ function CalendarioContenido({
   onSelectDate,
   visibleMonth,
   onVisibleMonthChange,
+  familiasSeleccionadas,
+  onFamiliasSeleccionadasChange,
   onVerFichaFamilia,
 }: SnippetCalendarProps) {
   const {
@@ -61,7 +65,6 @@ function CalendarioContenido({
   const [etiquetas, setEtiquetas] = useState<Etiqueta[]>([])
   const [errorFamilias, setErrorFamilias] = useState('')
   const [sesionAbiertaKey, setSesionAbiertaKey] = useState<string | null>(null)
-  const [familiasSeleccionadas, setFamiliasSeleccionadas] = useState<string[] | null>(null)
   const [filtroFamiliasAbierto, setFiltroFamiliasAbierto] = useState(false)
   const calendarioGridRef = useRef<HTMLDivElement>(null)
   const [altoFilaCalendario, setAltoFilaCalendario] = useState(0)
@@ -179,7 +182,7 @@ function CalendarioContenido({
       ? seleccionActual.filter((id) => id !== familiaId)
       : [...seleccionActual, familiaId]
 
-    setFamiliasSeleccionadas(
+    onFamiliasSeleccionadasChange(
       nuevaSeleccion.length === familiasActivas.length ? null : nuevaSeleccion
     )
     setSesionAbiertaKey(null)
@@ -235,7 +238,7 @@ function CalendarioContenido({
                       checked={todasLasFamiliasSeleccionadas}
                       className="!m-0 !h-3 !w-3 !shrink-0 !p-0 !accent-sky-500"
                       onChange={() => {
-                        setFamiliasSeleccionadas(
+                        onFamiliasSeleccionadasChange(
                           todasLasFamiliasSeleccionadas
                             ? []
                             : null

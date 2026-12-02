@@ -104,7 +104,6 @@ export default function SnippetAlertas({
     const pendientes = [...calcularSesionesRutaRegular(familias).values()]
       .flat()
       .filter((sesion) => !sesion.realizada)
-
     return {
       atrasadas: pendientes
         .filter((sesion) => inicioDelDia(sesion.fecha) < hoy)

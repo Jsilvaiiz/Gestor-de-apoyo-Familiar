@@ -543,15 +543,15 @@ select {
 }
 
 .calendar-reminder-chip {
-  border-color: var(--calendar-reminder-border) !important;
-  background-color: var(--calendar-reminder-surface) !important;
-  color: var(--calendar-reminder-text) !important;
+  border-color: var(--recordatorio-color, var(--calendar-reminder-border)) !important;
+  background-color: var(--recordatorio-color, var(--calendar-reminder-surface)) !important;
+  color: var(--recordatorio-text-color, var(--calendar-reminder-text)) !important;
   transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 
 .calendar-reminder-chip:hover {
-  border-color: var(--calendar-reminder-border) !important;
-  background-color: var(--calendar-reminder-hover) !important;
+  border-color: var(--recordatorio-color, var(--calendar-reminder-border)) !important;
+  background-color: var(--recordatorio-color, var(--calendar-reminder-hover)) !important;
 }
 
 .calendar-reminder-preview {

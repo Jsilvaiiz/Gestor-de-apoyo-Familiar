@@ -21,6 +21,7 @@ interface BarraLateralProps {
   abierta: boolean;
   anchoFlexible: boolean;
   vistaActual: Vista;
+  familiasSeleccionadas: string[] | null;
   onCambiarVista: (vista: Vista) => void;
   onCerrar: () => void;
   onIrASesion: (sesion: SesionProgramada) => void;
@@ -30,6 +31,7 @@ export default function BarraLateral({
   abierta,
   anchoFlexible,
   vistaActual,
+  familiasSeleccionadas,
   onCambiarVista,
   onCerrar,
   onIrASesion,
@@ -95,6 +97,7 @@ export default function BarraLateral({
           </h3>
           <VisitasList
             compact
+            familiasSeleccionadas={familiasSeleccionadas}
             onSeleccionarSesion={(sesion) => {
               onIrASesion(sesion);
               onCerrar();

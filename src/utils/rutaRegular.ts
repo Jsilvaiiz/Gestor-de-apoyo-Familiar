@@ -40,6 +40,20 @@ export interface FamiliaEnEtapa {
   numeroMes: number
 }
 
+export type NivelAlertaNinoSano =
+  | 'normal'
+  | 'amarilla'
+  | 'roja'
+  | 'prioridad'
+
+export interface AlertaNinoSano {
+  familia: Familia
+  fechaInicio: Date | null
+  fechaLimite: Date | null
+  diasRestantes: number | null
+  nivel: NivelAlertaNinoSano
+}
+
 function toDateKey(date: Date) {
   const year = date.getFullYear()
   const month = String(date.getMonth() + 1).padStart(2, '0')
@@ -83,6 +97,53 @@ function sumarMeses(fecha: Date, meses: number) {
   ).getDate()
   primerDiaMesDestino.setDate(Math.min(dia, ultimoDiaMesDestino))
   return primerDiaMesDestino
+}
+
+export function obtenerFechaLimiteAcreditacionNinoSano(
+  fechaInicio: string
+): Date | null {
+  const inicio = parseDateKey(fechaInicio)
+  return inicio ? sumarMeses(inicio, 2) : null
+}
+
+export function calcularAlertaNinoSano(
+  familia: Familia,
+  fechaActual = new Date()
+): AlertaNinoSano | null {
+  if (!familia.ninoSano || familia.ninoSanoAcreditado) {
+    return null
+  }
+
+  const fechaInicio = familia.fechaInicioAcreditacionNinoSano
+    ? parseDateKey(familia.fechaInicioAcreditacionNinoSano)
+    : null
+
+  const hoy = new Date(
+    fechaActual.getFullYear(),
+    fechaActual.getMonth(),
+    fechaActual.getDate()
+  )
+  let nivel: NivelAlertaNinoSano = 'normal'
+  const fechaLimite = fechaInicio ? sumarMeses(fechaInicio, 2) : null
+  const diasRestantes = fechaLimite
+    ? Math.round(
+        (fechaLimite.getTime() - hoy.getTime()) / (24 * 60 * 60 * 1000)
+      )
+    : null
+
+  if (fechaInicio && fechaLimite && hoy >= fechaInicio) {
+    const fechaInicioPrioridad = new Date(fechaLimite)
+    fechaInicioPrioridad.setDate(fechaInicioPrioridad.getDate() - 7)
+    const fechaInicioRoja = new Date(fechaLimite)
+    fechaInicioRoja.setDate(fechaInicioRoja.getDate() - 14)
+    const fechaInicioAmarilla = sumarMeses(fechaLimite, -1)
+
+    if (hoy >= fechaInicioPrioridad) nivel = 'prioridad'
+    else if (hoy >= fechaInicioRoja) nivel = 'roja'
+    else if (hoy >= fechaInicioAmarilla) nivel = 'amarilla'
+  }
+
+  return { familia, fechaInicio, fechaLimite, diasRestantes, nivel }
 }
 
 function obtenerNumeroMes(fechaInicio: Date, fecha: Date) {

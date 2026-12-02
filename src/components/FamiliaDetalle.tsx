@@ -4,14 +4,17 @@ import {
   CalendarDays,
   Check,
   MessageSquare,
+  Pencil,
   Plus,
   RefreshCw,
   Save,
+  TicketCheck,
   X,
 } from "lucide-react";
 import {
   editarObservacionFamilia,
   agregarObservacionVisitaFamilia,
+  editarFamilia,
   editarObservacionVisitaFamilia,
   leerFamilias,
   type Familia,
@@ -19,6 +22,7 @@ import {
 } from "../utils/familias";
 import { leerEtiquetas, type Etiqueta } from "../utils/etiquetas";
 import {
+  calcularAlertaNinoSano,
   calcularSesionesRutaRegular,
   obtenerClaveSesion,
   type SesionProgramada,
@@ -45,6 +49,13 @@ const NOMBRE_ETAPA: Record<SesionProgramada["etapa"], string> = {
   2: "Etapa II",
   3: "Etapa III",
   4: "Etapa IV",
+};
+
+const COLOR_ETAPA_BORDE: Record<SesionProgramada["etapa"], string> = {
+  1: "border-violet-400/50",
+  2: "border-amber-400/50",
+  3: "border-sky-400/50",
+  4: "border-purple-400/50",
 };
 
 function formatearFecha(fecha: Date): string {
@@ -121,6 +132,13 @@ export default function FamiliaDetalle({
   const [guardandoObservacionFamilia, setGuardandoObservacionFamilia] =
     useState(false);
   const [errorObservacionFamilia, setErrorObservacionFamilia] = useState("");
+  const [modoEdicionObservaciones, setModoEdicionObservaciones] =
+    useState(false);
+  const [guardandoAcreditacion, setGuardandoAcreditacion] = useState(false);
+  const [errorAcreditacion, setErrorAcreditacion] = useState("");
+  const [pestañaVisitas, setPestañaVisitas] = useState<
+    "pendientes" | "realizadas"
+  >("pendientes");
 
   const cargarDatos = useCallback(
     async (mostrarCarga = true) => {
@@ -168,6 +186,10 @@ export default function FamiliaDetalle({
           a.numeroSesion - b.numeroSesion
       );
   }, [familia]);
+  const visitasPendientes = visitas.filter((sesion) => !sesion.realizada);
+  const visitasRealizadas = visitas.filter((sesion) => sesion.realizada);
+  const visitasVisibles =
+    pestañaVisitas === "pendientes" ? visitasPendientes : visitasRealizadas;
 
   const nombresEtiquetas = (familia?.etiquetas ?? []).map((valor) => {
     const etiqueta = etiquetas.find(
@@ -249,6 +271,34 @@ export default function FamiliaDetalle({
     }
   }
 
+  async function actualizarAcreditacion(listo: boolean) {
+    if (!familia || guardandoAcreditacion) return;
+
+    setGuardandoAcreditacion(true);
+    setErrorAcreditacion("");
+    try {
+      const familias = await leerFamilias();
+      const actual = familias.find((item) => item.id === familia.id);
+      if (!actual) throw new Error("La familia ya no existe.");
+      if (!actual.ninoSano) {
+        throw new Error("La familia ya no tiene Niño sano habilitado.");
+      }
+
+      const familiaActualizada = {
+        ...actual,
+        ninoSanoAcreditado: listo,
+      };
+      await editarFamilia(familiaActualizada);
+      setFamilia(familiaActualizada);
+    } catch (cause) {
+      setErrorAcreditacion(
+        `No se pudo actualizar la acreditación: ${String(cause)}`
+      );
+    } finally {
+      setGuardandoAcreditacion(false);
+    }
+  }
+
   if (cargando && !familia) {
     return <p className="p-6 text-sm text-zinc-400">Cargando ficha familiar…</p>;
   }
@@ -271,6 +321,16 @@ export default function FamiliaDetalle({
     );
   }
 
+  const alertaAcreditacion = calcularAlertaNinoSano(familia);
+  const colorEstadoTicket = familia.ninoSanoAcreditado
+    ? "text-emerald-300"
+    : alertaAcreditacion?.nivel === "prioridad" ||
+        alertaAcreditacion?.nivel === "roja"
+      ? "text-red-300"
+      : alertaAcreditacion?.nivel === "amarilla"
+        ? "text-yellow-300"
+        : "text-zinc-400";
+
   return (
     <article className="mx-auto max-w-5xl px-5 py-6 sm:px-8">
       <button
@@ -286,7 +346,7 @@ export default function FamiliaDetalle({
         <p className="mb-1 text-sm text-zinc-400">
           Ficha familiar · N.º {familia.numeroFamilia}
         </p>
-        <div className="flex flex-wrap items-baseline justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <h1 className="text-2xl font-semibold text-zinc-50">{familia.nombre}</h1>
           <span
             className={
@@ -307,7 +367,7 @@ export default function FamiliaDetalle({
       )}
 
       <section aria-labelledby="datos-familia" className="border-b border-zinc-700 py-6">
-        <h2 id="datos-familia" className="mb-4 text-base font-semibold text-zinc-100">
+        <h2 id="datos-familia" className="mb-4 border-l-2 border-[var(--accent-button)] pl-3 text-lg font-bold tracking-wide text-white">
           Información
         </h2>
         <dl className="grid gap-x-8 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -350,12 +410,102 @@ export default function FamiliaDetalle({
             </dd>
           </div>
         </dl>
+        {familia.ninoSano && (
+          <div
+            aria-label="Ticket de seguimiento de acreditación Niño sano"
+            className="mt-5 flex items-center justify-between gap-4 border border-dashed bg-neutral-900/40 px-4 py-3"
+            style={{ borderColor: "var(--accent-button)" }}
+          >
+            <div className="min-w-0">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-zinc-400">
+                Ticket de seguimiento
+              </p>
+              <h3 className="mt-1 text-lg font-bold text-zinc-100">
+                Acreditación Niño sano
+              </h3>
+              <p className={`mt-1 text-sm ${colorEstadoTicket}`}>
+                {familia.ninoSanoAcreditado
+                  ? "Listo"
+                  : alertaAcreditacion?.nivel === "prioridad"
+                    ? "Urgente"
+                    : alertaAcreditacion?.nivel === "roja"
+                      ? "Alerta roja"
+                      : alertaAcreditacion?.nivel === "amarilla"
+                        ? "Alerta amarilla"
+                        : "Pendiente"}
+                {!familia.ninoSanoAcreditado &&
+                  alertaAcreditacion?.fechaLimite &&
+                  ` · Vence ${formatearFecha(alertaAcreditacion.fechaLimite)}`}
+                {!familia.ninoSanoAcreditado &&
+                  alertaAcreditacion &&
+                  !alertaAcreditacion.fechaInicio &&
+                  " · Falta registrar la fecha de inicio"}
+              </p>
+              {errorAcreditacion && (
+                <p role="alert" className="mt-1 text-sm text-red-300">
+                  {errorAcreditacion}
+                </p>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() =>
+                void actualizarAcreditacion(!familia.ninoSanoAcreditado)
+              }
+              disabled={guardandoAcreditacion}
+              title={
+                guardandoAcreditacion
+                  ? "Guardando acreditación"
+                  : familia.ninoSanoAcreditado
+                    ? "Reabrir acreditación"
+                    : "Marcar acreditación como lista"
+              }
+              aria-label={
+                guardandoAcreditacion
+                  ? "Guardando acreditación"
+                  : familia.ninoSanoAcreditado
+                    ? "Reabrir acreditación"
+                    : "Marcar acreditación como lista"
+              }
+              className={`!inline-flex !h-12 !w-12 shrink-0 items-center justify-center !rounded-none !border-0 !bg-transparent !p-0 !shadow-none transition hover:!bg-blue-950/50 disabled:cursor-wait disabled:opacity-60 ${colorEstadoTicket}`}
+            >
+              <TicketCheck size={24} aria-hidden="true" />
+            </button>
+          </div>
+        )}
       </section>
 
       <section aria-labelledby="observaciones-familia" className="border-b border-zinc-700 py-6">
-        <h2 id="observaciones-familia" className="mb-3 text-base font-semibold text-zinc-100">
-          Observaciones de la familia
-        </h2>
+        <div className="mb-3 flex items-center justify-between gap-3">
+          <h2 id="observaciones-familia" className="border-l-2 border-[var(--accent-button)] pl-3 text-lg font-bold tracking-wide text-white">
+            Observaciones de la familia
+          </h2>
+          <button
+            type="button"
+            onClick={() =>
+              setModoEdicionObservaciones((modoActual) => !modoActual)
+            }
+            disabled={
+              (familia.observaciones ?? []).length === 0 ||
+              guardandoObservacionFamilia ||
+              borradorObservacionFamilia !== null
+            }
+            aria-pressed={modoEdicionObservaciones}
+            title={
+              modoEdicionObservaciones
+                ? "Terminar de modificar observaciones"
+                : "Modificar observaciones de la familia"
+            }
+            aria-label={
+              modoEdicionObservaciones
+                ? "Terminar de modificar observaciones"
+                : "Modificar observaciones de la familia"
+            }
+            className="!inline-flex !h-8 !w-8 !shrink-0 !items-center !justify-center !rounded-none !border-0 !bg-transparent !p-0 !text-zinc-400 !shadow-none hover:!bg-zinc-800 hover:!text-white focus-visible:!ring-1 focus-visible:!ring-zinc-500 disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            <Pencil size={16} aria-hidden="true" />
+          </button>
+        </div>
         {errorObservacionFamilia && (
           <p role="alert" className="mb-3 text-sm text-red-300">
             {errorObservacionFamilia}
@@ -382,21 +532,23 @@ export default function FamiliaDetalle({
                         {formatearFechaObservacion(observacion.fechaCreacion)}
                       </time>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setBorradorObservacionFamilia({
-                          observacionId: observacion.id,
-                          texto: observacion.texto,
-                        });
-                        setErrorObservacionFamilia("");
-                      }}
-                      title="Editar observación familiar"
-                      aria-label="Editar observación familiar"
-                      className="!inline-flex !h-7 !w-7 !shrink-0 !items-center !justify-center !rounded !border-0 !bg-transparent !p-0 !text-zinc-500 !shadow-none hover:!bg-zinc-800 hover:!text-white focus-visible:!ring-1 focus-visible:!ring-zinc-500"
-                    >
-                      <RefreshCw size={15} aria-hidden="true" />
-                    </button>
+                    {modoEdicionObservaciones && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setBorradorObservacionFamilia({
+                            observacionId: observacion.id,
+                            texto: observacion.texto,
+                          });
+                          setErrorObservacionFamilia("");
+                        }}
+                        title="Editar observación familiar"
+                        aria-label="Editar observación familiar"
+                        className="!inline-flex !h-7 !w-7 !shrink-0 !items-center !justify-center !rounded-none !border-0 !bg-transparent !p-0 !text-zinc-500 !shadow-none hover:!bg-zinc-800 hover:!text-white focus-visible:!ring-1 focus-visible:!ring-zinc-500"
+                      >
+                        <Pencil size={15} aria-hidden="true" />
+                      </button>
+                    )}
                   </div>
                   {borradorObservacionFamilia?.observacionId ===
                     observacion.id && (
@@ -461,18 +613,51 @@ export default function FamiliaDetalle({
 
       <section aria-labelledby="visitas-familia" className="pt-6">
         <div className="mb-2 flex items-baseline justify-between gap-3">
-          <h2 id="visitas-familia" className="text-base font-semibold text-zinc-100">
+          <h2 id="visitas-familia" className="border-l-2 border-[var(--accent-button)] pl-3 text-lg font-bold tracking-wide text-white">
             Visitas programadas
           </h2>
-          <span className="text-sm text-zinc-500">{visitas.length} en total</span>
+        </div>
+        <div
+          role="group"
+          aria-label="Filtrar visitas por estado"
+          className="mb-3 flex gap-5 border-b border-zinc-700"
+        >
+          <button
+            type="button"
+            aria-pressed={pestañaVisitas === "pendientes"}
+            onClick={() => setPestañaVisitas("pendientes")}
+            className={`!rounded-none !border-x-0 !border-t-0 !border-b-2 !border-solid !bg-transparent !px-1 !py-2 !text-sm !shadow-none ${
+              pestañaVisitas === "pendientes"
+                ? "!border-b-sky-400 !text-zinc-100"
+                : "!border-b-transparent !text-zinc-400 hover:!text-white"
+            }`}
+          >
+            Pendientes ({visitasPendientes.length})
+          </button>
+          <button
+            type="button"
+            aria-pressed={pestañaVisitas === "realizadas"}
+            onClick={() => setPestañaVisitas("realizadas")}
+            className={`!rounded-none !border-x-0 !border-t-0 !border-b-2 !border-solid !bg-transparent !px-1 !py-2 !text-sm !shadow-none ${
+              pestañaVisitas === "realizadas"
+                ? "!border-b-sky-400 !text-zinc-100"
+                : "!border-b-transparent !text-zinc-400 hover:!text-white"
+            }`}
+          >
+            Realizadas ({visitasRealizadas.length})
+          </button>
         </div>
         {visitas.length === 0 ? (
           <p className="py-4 text-sm text-zinc-500">
             Esta familia no tiene visitas programadas. Registra una fecha de ingreso para generarlas.
           </p>
+        ) : visitasVisibles.length === 0 ? (
+          <p className="py-4 text-sm text-zinc-500">
+            No hay visitas {pestañaVisitas} para mostrar.
+          </p>
         ) : (
           <div className="divide-y divide-zinc-700">
-            {visitas.map((sesion) => {
+            {visitasVisibles.map((sesion) => {
               const claveSesion = obtenerClaveSesion(sesion);
               const comentarios = comentariosDeVisita(familia, sesion);
               const fechas = fechasOriginales(sesion);
@@ -484,7 +669,10 @@ export default function FamiliaDetalle({
                   sesion.fechaOriginalASL.getTime() !== sesion.fecha.getTime());
 
               return (
-                <article key={claveSesion} className="py-5 first:pt-4">
+                <article
+                  key={claveSesion}
+                  className={`border-l-2 py-5 pl-4 first:pt-4 ${COLOR_ETAPA_BORDE[sesion.etapa]}`}
+                >
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
                       <h3 className="flex items-center gap-2 font-medium text-zinc-100">

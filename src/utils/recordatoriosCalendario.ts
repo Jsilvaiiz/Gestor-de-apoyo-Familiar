@@ -11,9 +11,12 @@ export interface RecordatorioCalendario {
   fecha: string
   titulo: string
   comentario: string
+  color?: string
   familiaId?: string
   etiquetas: string[]
 }
+
+export const COLOR_RECORDATORIO_PREDETERMINADO = '#2563eb'
 
 interface EtiquetaCalendarioAntigua {
   id: string
@@ -27,6 +30,10 @@ const CARPETA = 'informaciónFamilias'
 const ARCHIVO = 'recordatorios-calendario.json'
 const ARCHIVO_ANTIGUO = 'etiquetas-calendario.json'
 
+function esColorHex(valor: unknown): valor is string {
+  return typeof valor === 'string' && /^#[\da-f]{6}$/i.test(valor)
+}
+
 function esRecordatorio(valor: unknown): valor is RecordatorioCalendario {
   if (typeof valor !== 'object' || valor === null || Array.isArray(valor)) {
     return false
@@ -38,6 +45,7 @@ function esRecordatorio(valor: unknown): valor is RecordatorioCalendario {
     typeof recordatorio.fecha === 'string' &&
     typeof recordatorio.titulo === 'string' &&
     typeof recordatorio.comentario === 'string' &&
+    (recordatorio.color === undefined || esColorHex(recordatorio.color)) &&
     (recordatorio.familiaId === undefined ||
       typeof recordatorio.familiaId === 'string') &&
     Array.isArray(recordatorio.etiquetas) &&
@@ -100,6 +108,7 @@ export async function leerRecordatoriosCalendario(): Promise<
     ({ etiqueta, ...anterior }) => ({
       ...anterior,
       titulo: etiqueta,
+      color: COLOR_RECORDATORIO_PREDETERMINADO,
       etiquetas: [],
     })
   )
@@ -112,8 +121,12 @@ export async function guardarRecordatorioCalendario(
 ): Promise<RecordatorioCalendario[]> {
   const titulo = recordatorio.titulo.trim()
   const comentario = recordatorio.comentario.trim()
+  const color = recordatorio.color ?? COLOR_RECORDATORIO_PREDETERMINADO
   if (!titulo || !comentario) {
     throw new Error('El título y el comentario son obligatorios')
+  }
+  if (!esColorHex(color)) {
+    throw new Error('El color del recordatorio no es válido')
   }
 
   const recordatorios = await leerRecordatoriosCalendario()
@@ -122,6 +135,7 @@ export async function guardarRecordatorioCalendario(
     id: recordatorio.id ?? crypto.randomUUID(),
     titulo,
     comentario,
+    color,
     etiquetas: Array.from(new Set(recordatorio.etiquetas)),
   }
   const indice = recordatorios.findIndex(

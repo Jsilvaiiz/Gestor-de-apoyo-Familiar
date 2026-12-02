@@ -14,6 +14,7 @@ import {
 
 interface VisitasListProps {
   onSeleccionarSesion: (sesion: SesionProgramada) => void;
+  familiasSeleccionadas: string[] | null;
   compact?: boolean;
 }
 
@@ -28,6 +29,16 @@ const NOMBRE_ETAPA: Record<SesionProgramada["etapa"], string> = {
   2: "Etapa II",
   3: "Etapa III",
   4: "Etapa IV",
+};
+
+const COLOR_ETAPA: Record<
+  SesionProgramada["etapa"],
+  { borde: string; marca: string }
+> = {
+  1: { borde: "border-violet-400/50", marca: "bg-violet-400/60" },
+  2: { borde: "border-amber-400/50", marca: "bg-amber-400/60" },
+  3: { borde: "border-sky-400/50", marca: "bg-sky-400/60" },
+  4: { borde: "border-purple-400/50", marca: "bg-purple-400/60" },
 };
 
 function fechaClave(fecha: Date): string {
@@ -51,6 +62,7 @@ function fechaFormato(fecha: Date): string {
 
 export default function VisitasList({
   onSeleccionarSesion,
+  familiasSeleccionadas,
   compact = false,
 }: VisitasListProps) {
   const [datos, setDatos] = useState<DatosVisitas>({
@@ -100,16 +112,26 @@ export default function VisitasList({
     };
   }, [cargarDatos]);
 
+  const sesionesFiltradas = useMemo(
+    () =>
+      familiasSeleccionadas === null
+        ? datos.sesiones
+        : datos.sesiones.filter((sesion) =>
+            familiasSeleccionadas.includes(sesion.familia.id)
+          ),
+    [datos.sesiones, familiasSeleccionadas]
+  );
+
   const sesionesPorFecha = useMemo(() => {
     const grupos = new Map<string, SesionProgramada[]>();
-    for (const sesion of datos.sesiones) {
+    for (const sesion of sesionesFiltradas) {
       const clave = fechaClave(sesion.fecha);
       const sesiones = grupos.get(clave) ?? [];
       sesiones.push(sesion);
       grupos.set(clave, sesiones);
     }
     return [...grupos.entries()];
-  }, [datos.sesiones]);
+  }, [sesionesFiltradas]);
 
   function nombresEtiquetas(familia: SesionProgramada["familia"]): Etiqueta[] {
     return (familia.etiquetas ?? []).map((valor) => {
@@ -152,7 +174,7 @@ export default function VisitasList({
           </p>
         )}
 
-        {!error && datos.sesiones.length === 0 && (
+        {!error && sesionesFiltradas.length === 0 && (
           <p className="sidebar-visit-empty p-3 text-xs text-zinc-300">
             <CalendarDays className="sidebar-visit-icon" size={18} aria-hidden="true" />
             <span className="sidebar-label">No hay visitas futuras pendientes.</span>
@@ -181,16 +203,22 @@ export default function VisitasList({
                       <button
                         type="button"
                         onClick={() => onSeleccionarSesion(sesion)}
-                        aria-label={`${sesion.familia.nombre} · ${fechaFormato(sesion.fecha)} · ${detalles.join(" · ")}${sesion.familia.ninoSano ? " · Niño sano" : ""}`}
+                        aria-label={`${sesion.familia.nombre} · ${fechaFormato(sesion.fecha)} · ${detalles.join(" · ")}`}
                         title={`${sesion.familia.nombre} · ${fechaFormato(sesion.fecha)}`}
                         className="sidebar-visit-option group !flex !w-full !flex-col !items-start !gap-1 !border-0 !bg-transparent !p-2 !text-left !shadow-none"
                       >
                         <CalendarDays className="sidebar-visit-icon" size={18} aria-hidden="true" />
-                        <span className="sidebar-label text-sm font-medium text-white group-hover:text-sky-300 group-focus-visible:text-sky-300">
-                          {sesion.familia.nombre}
+                        <span className="sidebar-label flex items-center gap-2">
+                          <span
+                            aria-hidden="true"
+                            className={`h-4 w-0.5 ${COLOR_ETAPA[sesion.etapa].marca}`}
+                          />
+                          <span className="text-sm font-medium text-white group-hover:text-sky-300 group-focus-visible:text-sky-300">
+                            {sesion.familia.nombre}
+                          </span>
                         </span>
                         {sesion.familia.ninoSano && (
-                          <span className="sidebar-label rounded bg-emerald-500/10 px-1.5 py-0.5 text-[10px] text-emerald-300">
+                          <span className="sidebar-label text-xs text-emerald-300">
                             Niño sano
                           </span>
                         )}
@@ -228,7 +256,7 @@ export default function VisitasList({
           </p>
         )}
 
-        {!error && datos.sesiones.length === 0 && (
+        {!error && sesionesFiltradas.length === 0 && (
           <p className="bg-zinc-900 p-4 text-sm text-zinc-300">
             No hay visitas futuras pendientes.
           </p>
@@ -255,7 +283,7 @@ export default function VisitasList({
                   return (
                     <article
                       key={obtenerClaveSesion(sesion)}
-                      className="space-y-4 p-4"
+                      className={`space-y-4 border-l-2 p-4 pl-5 ${COLOR_ETAPA[sesion.etapa].borde}`}
                     >
                       {/*Datos de identificación y contacto de la familia. */}
                       <section aria-label="Información de la familia">
@@ -296,9 +324,16 @@ export default function VisitasList({
                             </dd>
                           </div>
                           <div>
-                            <dt className="inline text-zinc-500">Niño sano: </dt>
-                            <dd className="inline text-zinc-300">
-                                {sesion.familia.ninoSano ? "Sí" : "No"}
+                            <dd
+                              className={
+                                sesion.familia.ninoSano
+                                  ? "text-emerald-300"
+                                  : "text-zinc-500"
+                              }
+                            >
+                              {sesion.familia.ninoSano
+                                ? "Niño sano"
+                                : "Sin Niño sano"}
                             </dd>
                           </div>
                         </dl>
