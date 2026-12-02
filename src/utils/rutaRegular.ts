@@ -16,6 +16,16 @@ export interface SesionProgramada {
   numeroMesASL?: number
 }
 
+export function obtenerClaveSesion(sesion: SesionProgramada) {
+  return [
+    sesion.familia.id,
+    sesion.esAPS ? toDateKey(sesion.fechaOriginal) : '-',
+    sesion.esASL && sesion.fechaOriginalASL
+      ? toDateKey(sesion.fechaOriginalASL)
+      : '-',
+  ].join(':')
+}
+
 export type EtapaRutaRegular = 1 | 2 | 3 | 4
 export const SESIONES_POR_ETAPA: Record<EtapaRutaRegular, number> = {
   1: 1,
@@ -147,32 +157,11 @@ export function calcularSesionesRutaRegular(
     const fecha = fechaReprogramada
       ? parseDateKey(fechaReprogramada.fechaNueva) ?? fechaOriginal
       : fechaOriginal
-    const clave = `${familia.id}:${toDateKey(fecha)}`
-    const existente = visitas.get(clave)
+    const clave = `${familia.id}:${tipo}:${fechaOriginalKey}`
     const realizada =
       tipo === 'APS'
         ? familia.sesionesRealizadas?.includes(fechaOriginalKey) ?? false
         : familia.sesionesASLRealizadas?.includes(fechaOriginalKey) ?? false
-
-    if (existente) {
-      if (tipo === 'APS') {
-        existente.esAPS = true
-        existente.realizadaAPS = realizada
-        existente.numeroSesion = numeroSesion
-        existente.numeroMes = numeroMes
-        existente.etapa = etapa
-        existente.fechaOriginal = new Date(fechaOriginal)
-      } else {
-        existente.esASL = true
-        existente.realizadaASL = realizada
-        existente.fechaOriginalASL = new Date(fechaOriginal)
-        existente.numeroMesASL = numeroMes
-      }
-      existente.realizada =
-        (!existente.esAPS || existente.realizadaAPS === true) &&
-        (!existente.esASL || existente.realizadaASL === true)
-      return
-    }
 
     visitas.set(clave, {
       familia,

@@ -23,11 +23,13 @@ export async function sincronizarFamiliasExcel(): Promise<void> {
   const hoja = libro.getWorksheet(NOMBRE_HOJA) ?? libro.addWorksheet(NOMBRE_HOJA);
   hoja.spliceRows(1, hoja.rowCount);
   hoja.addRow([
-    "ID",
+    "ID interno",
+    "ID familiar",
     "Nombre",
     "Representante",
     "Teléfono",
     "Dirección",
+    "Niño sano",
     "Fecha de ingreso",
     "Archivada",
     "Etiquetas",
@@ -42,10 +44,12 @@ export async function sincronizarFamiliasExcel(): Promise<void> {
   for (const familia of familias) {
     hoja.addRow([
       familia.id,
+      familia.numeroFamilia,
       familia.nombre,
       familia.representante,
       familia.telefono,
       familia.direccion,
+      familia.ninoSano,
       familia.fechaInicio ?? "",
       familia.archivada ? "Sí" : "No",
       (familia.etiquetas ?? []).join(", "),

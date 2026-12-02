@@ -11,6 +11,7 @@ export default function FamiliaForm() {
   const [esError, setEsError] = useState(false);
   const [fechaInicio, setFechaInicio] = useState("");
   const [primerMesASL, setPrimerMesASL] = useState<4 | 5 | 6>(5);
+  const [ninoSano, setNinoSano] = useState(false);
 
   
     const registrarFamilia = async (e: React.FormEvent) => {
@@ -23,6 +24,7 @@ export default function FamiliaForm() {
         representante,
         telefono,
         direccion,
+        ninoSano,
         fechaInicio,
         primerMesASL,
         });
@@ -34,6 +36,7 @@ export default function FamiliaForm() {
         setRepresentante("");
         setTelefono("");
         setDireccion("");
+        setNinoSano(false);
         setFechaInicio("");
         setPrimerMesASL(5);
     } catch (error) {
@@ -82,6 +85,20 @@ export default function FamiliaForm() {
           value={direccion}
           onChange={(e) => setDireccion(e.target.value)}
         />
+
+        <p className="text-xs text-zinc-400">
+          El ID familiar se asignará automáticamente.
+        </p>
+
+        <label className="flex items-center gap-2 text-sm text-gray-300">
+          <input
+            type="checkbox"
+            checked={ninoSano}
+            onChange={(e) => setNinoSano(e.target.checked)}
+            className="h-4 w-4 accent-sky-600"
+          />
+          Niño sano
+        </label>
 
         <label className="text-left text-sm text-gray-300">
         Fecha de ingreso

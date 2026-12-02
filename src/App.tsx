@@ -2,18 +2,22 @@ import { useEffect, useState } from "react";
 
 import SnippetCalendar from "./components/SnippetCalendar";
 import FamiliaList from "./components/FamiliaList";
+import FamiliaDetalle from "./components/FamiliaDetalle";
 import FamiliaForm from "./components/FamiliaForm";
 import AdministradorEtiquetas from "./components/AdministradorEtiquetas";
 import Navbar from "./components/Navbar";
-import type { Vista } from "./components/BarraLateral";
+import BarraLateral, { type Vista } from "./components/BarraLateral";
 import FamiliasExcelSync from "./components/FamiliasExcelSync";
 import BarraInferior from "./components/BarraInferior";
 import VisitasList from "./components/VisitasList";
+import type { SesionProgramada } from "./utils/rutaRegular";
 
 import { migrarEtiquetasAntiguas } from "./utils/migrarEtiquetas";
 
 function App() {
   const [vista, setVista] = useState<Vista>("calendario");
+  const [familiaDetalleId, setFamiliaDetalleId] = useState<string | null>(null);
+  const [barraLateralAbierta, setBarraLateralAbierta] = useState(false);
   const [errorMigracion, setErrorMigracion] = useState("");
 
   useEffect(() => {
@@ -53,22 +57,36 @@ function App() {
     setVista("calendario");
   }
 
+  function irASesion(sesion: SesionProgramada) {
+    const fecha = new Date(sesion.fecha);
+    setFechaSeleccionada(fecha);
+    setMesVisible(new Date(fecha.getFullYear(), fecha.getMonth(), 1));
+    setVista("calendario");
+  }
+
+  function abrirFichaFamilia(familiaId: string) {
+    setFamiliaDetalleId(familiaId);
+    setVista("FamiliaDetalle");
+  }
+
+  function volverAListaFamilias() {
+    setFamiliaDetalleId(null);
+    setVista("FamiliaList");
+  }
+
   return (
     <div className="flex h-screen flex-col bg-neutral-950 text-white">
 
       {/* Barra de navegación */}
       <Navbar
         vistaActual={vista}
+        barraLateralAbierta={barraLateralAbierta}
+        onAbrirBarraLateral={() => setBarraLateralAbierta(true)}
         fechaSeleccionada={fechaSeleccionada}
         onCambiarVista={setVista}
         onVolverAHoy={volverAHoy}
-        onIrASesion={(sesion) => {
-          const fecha = new Date(sesion.fecha)
-          setFechaSeleccionada(fecha)
-          setMesVisible(new Date(fecha.getFullYear(), fecha.getMonth(), 1))
-          setVista("calendario")
-        }}
-        onIrAEtiqueta={(fecha) => {
+        onIrASesion={irASesion}
+        onIrARecordatorio={(fecha) => {
           setFechaSeleccionada(fecha)
           setMesVisible(new Date(fecha.getFullYear(), fecha.getMonth(), 1))
           setVista("calendario")
@@ -85,7 +103,22 @@ function App() {
       )}
       <FamiliasExcelSync />
       {/* Contenido principal */}
-      <main className="min-h-0 flex-1 overflow-y-auto bg-zinc-800 text-white">
+      <div className="flex min-h-0 flex-1">
+        <BarraLateral
+          abierta={barraLateralAbierta}
+          anchoFlexible={vista === "calendario"}
+          vistaActual={vista}
+          onCambiarVista={setVista}
+          onCerrar={() => setBarraLateralAbierta(false)}
+          onIrASesion={irASesion}
+        />
+        <main
+          className={`min-h-0 min-w-0 flex-1 overflow-y-auto bg-zinc-800 text-white ${
+            vista === "calendario"
+              ? "min-[1100px]:w-[1200px] min-[1100px]:flex-none"
+              : ""
+          }`}
+        >
 
         {vista === "calendario" ? (
           <SnippetCalendar
@@ -93,30 +126,31 @@ function App() {
             onSelectDate={setFechaSeleccionada}
             visibleMonth={mesVisible}
             onVisibleMonthChange={setMesVisible}
+            onVerFichaFamilia={abrirFichaFamilia}
           />
         ) : vista === "FamiliaList" ? (
-          <FamiliaList />
+          <FamiliaList onVerFicha={abrirFichaFamilia} />
+        ) : vista === "FamiliaDetalle" ? (
+          familiaDetalleId ? (
+            <FamiliaDetalle
+              familiaId={familiaDetalleId}
+              onVolver={volverAListaFamilias}
+            />
+          ) : (
+            <FamiliaList onVerFicha={abrirFichaFamilia} />
+          )
         ) : vista === "FamiliaForm" ? (
           <FamiliaForm />
         ) : vista === "AdministradorEtiquetas" ? (
           <AdministradorEtiquetas />
         ) : vista === "VisitasList" ? (
           <VisitasList
-            onSeleccionarSesion={(sesion) => {
-              setFechaSeleccionada(new Date(sesion.fecha));
-              setMesVisible(
-                new Date(
-                  sesion.fecha.getFullYear(),
-                  sesion.fecha.getMonth(),
-                  1
-                )
-              );
-              setVista("calendario");
-            }}
+            onSeleccionarSesion={irASesion}
           />
         ) : null}
 
-      </main>
+        </main>
+      </div>
       <BarraInferior />
     </div>
   );

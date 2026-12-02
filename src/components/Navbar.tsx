@@ -1,33 +1,33 @@
 
-import { useState } from "react";
-
 import {
   CalendarDays,
   Menu,
 } from "lucide-react";
 import SnippetAlertas from "./SnippetAlertas";
-import BarraLateral, { type Vista } from "./BarraLateral";
+import type { Vista } from "./BarraLateral";
 import type { SesionProgramada } from "../utils/rutaRegular";
 
 interface NavbarProps {
   vistaActual: Vista;
+  barraLateralAbierta: boolean;
   fechaSeleccionada: Date;
+  onAbrirBarraLateral: () => void;
   onCambiarVista: (vista: Vista) => void;
   onVolverAHoy: () => void;
   onIrASesion: (sesion: SesionProgramada) => void;
-  onIrAEtiqueta: (fecha: Date) => void;
+  onIrARecordatorio: (fecha: Date) => void;
 }
 
 export function Navbar({
   vistaActual,
+  barraLateralAbierta,
   fechaSeleccionada,
+  onAbrirBarraLateral,
   onCambiarVista,
   onVolverAHoy,
   onIrASesion,
-  onIrAEtiqueta,
+  onIrARecordatorio,
 }: NavbarProps) {
-  const [barraLateralAbierta, setBarraLateralAbierta] = useState(false);
-
   const formatoFecha = (fecha: Date) => {
     const dia = fecha.getDate();
 
@@ -45,24 +45,24 @@ export function Navbar({
   const nombreVista: Record<Vista, string> = {
     calendario: "Calendario",
     FamiliaList: "Familias",
+    FamiliaDetalle: "Ficha familiar",
     FamiliaForm: "Registrar familias",
     AdministradorEtiquetas: "Administrar etiquetas",
     VisitasList: "Lista de visitas",
   };
 
   return (
-    <>
     <nav className="grid w-full shrink-0 grid-cols-3 items-center gap-3 !rounded-none bg-neutral-900 px-5 py-3 text-white">
 
       <div className="flex min-w-0 items-center gap-2 text-left">
         <button
           type="button"
-          onClick={() => setBarraLateralAbierta(true)}
+          onClick={onAbrirBarraLateral}
           aria-label="Abrir navegación"
           aria-expanded={barraLateralAbierta}
           aria-haspopup="dialog"
           title="Abrir navegación"
-          className="!border-0 !bg-transparent !p-2 !shadow-none text-zinc-300 hover:text-white"
+          className="!border-0 !bg-transparent !p-2 !shadow-none text-zinc-300 hover:text-white min-[1100px]:hidden"
         >
           <Menu size={20} aria-hidden="true" />
         </button>
@@ -84,7 +84,7 @@ export function Navbar({
         </button>
         <SnippetAlertas
           onSeleccionarSesion={onIrASesion}
-          onSeleccionarEtiqueta={onIrAEtiqueta}
+          onSeleccionarRecordatorio={onIrARecordatorio}
         />
       </div>
 
@@ -110,13 +110,6 @@ export function Navbar({
         </button>
       </div>
     </nav>
-    <BarraLateral
-      abierta={barraLateralAbierta}
-      vistaActual={vistaActual}
-      onCambiarVista={onCambiarVista}
-      onCerrar={() => setBarraLateralAbierta(false)}
-    />
-    </>
   );
 }
 

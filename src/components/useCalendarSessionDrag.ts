@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { PointerEvent as ReactPointerEvent } from 'react'
 import {
   calcularSesionesRutaRegular,
+  obtenerClaveSesion,
   type EtapaRutaRegular,
   type SesionProgramada,
 } from '../utils/rutaRegular'
@@ -11,6 +12,7 @@ import {
 } from '../utils/familias'
 
 interface SesionArrastrada {
+  claveSesion: string
   familiaId: string
   esAPS: boolean
   esASL: boolean
@@ -21,10 +23,18 @@ interface SesionArrastrada {
 interface ArrastrePuntero {
   pointerId: number
   sesion: SesionArrastrada
+  nombre: string
+  etapa: EtapaRutaRegular
+  fechaOrigenEnCalendario: string
   xInicial: number
   yInicial: number
   iniciado: boolean
   fechaDestino: string | null
+}
+
+interface ClickIgnorado {
+  claveSesion: string
+  expira: number
 }
 
 export interface TarjetaArrastrada {
@@ -57,7 +67,7 @@ export function useCalendarSessionDrag({
   const [fechaDestinoArrastre, setFechaDestinoArrastre] = useState<string | null>(null)
   const [tarjetaArrastrada, setTarjetaArrastrada] = useState<TarjetaArrastrada | null>(null)
   const arrastrePunteroRef = useRef<ArrastrePuntero | null>(null)
-  const ignorarSiguienteClickRef = useRef(false)
+  const clickIgnoradoRef = useRef<ClickIgnorado | null>(null)
   const familiasRef = useRef(familias)
   const callbacksRef = useRef({ onFamiliaActualizada, onError, onMoveComplete })
 
@@ -87,7 +97,14 @@ export function useCalendarSessionDrag({
       arrastre.fechaDestino = obtenerFechaBajoPuntero(event)
       setFechaDestinoArrastre(arrastre.fechaDestino)
       setTarjetaArrastrada((tarjeta) =>
-        tarjeta ? { ...tarjeta, x: event.clientX, y: event.clientY } : tarjeta
+        tarjeta
+          ? { ...tarjeta, x: event.clientX, y: event.clientY }
+          : {
+              nombre: arrastre.nombre,
+              etapa: arrastre.etapa,
+              x: event.clientX,
+              y: event.clientY,
+            }
       )
       event.preventDefault()
     }
@@ -100,12 +117,20 @@ export function useCalendarSessionDrag({
       setFechaDestinoArrastre(null)
       setTarjetaArrastrada(null)
       if (!arrastre.iniciado) return
-      ignorarSiguienteClickRef.current = true
 
       const fechaDestino = obtenerFechaBajoPuntero(event) ?? arrastre.fechaDestino
       if (!fechaDestino) {
+        clickIgnoradoRef.current = {
+          claveSesion: arrastre.sesion.claveSesion,
+          expira: Date.now() + 100,
+        }
         callbacksRef.current.onError('Suelta la sesión sobre un día del calendario.')
         return
+      }
+      if (fechaDestino === arrastre.fechaOrigenEnCalendario) return
+      clickIgnoradoRef.current = {
+        claveSesion: arrastre.sesion.claveSesion,
+        expira: Date.now() + 100,
       }
 
       void (async () => {
@@ -171,7 +196,11 @@ export function useCalendarSessionDrag({
     event.stopPropagation()
     arrastrePunteroRef.current = {
       pointerId: event.pointerId,
+      nombre: sesion.familia.nombre,
+      etapa: sesion.etapa,
+      fechaOrigenEnCalendario: toDateKey(sesion.fecha),
       sesion: {
+        claveSesion: obtenerClaveSesion(sesion),
         familiaId: sesion.familia.id,
         esAPS: sesion.esAPS,
         esASL: sesion.esASL,
@@ -187,18 +216,16 @@ export function useCalendarSessionDrag({
       iniciado: false,
       fechaDestino: null,
     }
-    setTarjetaArrastrada({
-      nombre: sesion.familia.nombre,
-      etapa: sesion.etapa,
-      x: event.clientX,
-      y: event.clientY,
-    })
   }
 
-  function debeIgnorarClick() {
-    const ignorar = ignorarSiguienteClickRef.current
-    ignorarSiguienteClickRef.current = false
-    return ignorar
+  function debeIgnorarClick(sesion: SesionProgramada) {
+    const clickIgnorado = clickIgnoradoRef.current
+    if (!clickIgnorado) return false
+    clickIgnoradoRef.current = null
+    return (
+      Date.now() < clickIgnorado.expira &&
+      obtenerClaveSesion(sesion) === clickIgnorado.claveSesion
+    )
   }
 
   return {

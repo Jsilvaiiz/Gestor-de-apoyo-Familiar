@@ -20,11 +20,16 @@ import {
   Tags,
   MessageSquareText,
   Pencil,
+  FileText,
 } from "lucide-react";
 
 type Seccion = "etiquetas" | "observaciones" | "editar" | null;
 
-export default function FamiliaList() {
+export default function FamiliaList({
+  onVerFicha,
+}: {
+  onVerFicha: (familiaId: string) => void;
+}) {
   const [familias, setFamilias] = useState<Familia[]>([]);
   const [busqueda, setBusqueda] = useState("");
   const [filtroEtiqueta, setFiltroEtiqueta] = useState("");
@@ -92,7 +97,7 @@ export default function FamiliaList() {
   // Aplicar filtros
   const filtradas = familias.filter((familia) => {
     const coincideBusqueda =
-      `${familia.nombre} ${familia.representante}`
+      `${familia.numeroFamilia} ${familia.nombre} ${familia.representante}`
         .toLowerCase()
         .includes(busqueda.trim().toLowerCase());
 
@@ -168,6 +173,7 @@ export default function FamiliaList() {
         direccion: editando.direccion,
         fechaInicio: editando.fechaInicio,
         primerMesASL: editando.primerMesASL ?? 5,
+        ninoSano: editando.ninoSano,
       });
 
       setEditando(null);
@@ -344,6 +350,8 @@ export default function FamiliaList() {
                     </h3>
 
                     <div className="mt-1 space-y-1 text-sm text-zinc-400">
+                      <p>ID familiar: {familia.numeroFamilia}</p>
+                      <p>Niño sano: {familia.ninoSano ? "Sí" : "No"}</p>
                       <p>
                         Representante: {familia.representante}
                       </p>
@@ -477,6 +485,14 @@ export default function FamiliaList() {
                         <Pencil size={16} />
                         Editar datos
                       </button>
+                      <button
+                        type="button"
+                        onClick={() => onVerFicha(familia.id)}
+                        className="flex items-center gap-2 border border-zinc-700 bg-zinc-800 px-4 py-2 text-sm text-zinc-200 hover:bg-zinc-700"
+                      >
+                        <FileText size={16} aria-hidden="true" />
+                        Ficha completa
+                      </button>
                     </div>
 
                     {/* SECCIÓN DE ETIQUETAS */}
@@ -502,6 +518,9 @@ export default function FamiliaList() {
                         <h4 className="mb-3 font-semibold">
                           Editar datos de la familia
                         </h4>
+                        <p className="mb-3 text-xs text-zinc-400">
+                          ID familiar: {familia.numeroFamilia}
+                        </p>
 
                         {editando?.id === familia.id && (
                           <div className="space-y-3">
@@ -571,6 +590,21 @@ export default function FamiliaList() {
                                 <option value={5}>Mes 5 (predeterminado)</option>
                                 <option value={6}>Mes 6</option>
                               </select>
+                            </label>
+
+                            <label className="flex items-center gap-2 text-sm">
+                              <input
+                                type="checkbox"
+                                checked={editando.ninoSano}
+                                onChange={(e) =>
+                                  setEditando({
+                                    ...editando,
+                                    ninoSano: e.target.checked,
+                                  })
+                                }
+                                className="h-4 w-4 accent-sky-600"
+                              />
+                              Niño sano
                             </label>
 
                             {mensajeEdicion && (

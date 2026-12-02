@@ -1,32 +1,38 @@
 import { useEffect } from "react";
 import {
   CalendarDays,
-  ListChecks,
   Tags,
   Users,
   UserPlus,
   X,
 } from "lucide-react";
+import VisitasList from "./VisitasList";
+import type { SesionProgramada } from "../utils/rutaRegular";
 
 export type Vista =
   | "calendario"
   | "FamiliaList"
+  | "FamiliaDetalle"
   | "FamiliaForm"
   | "AdministradorEtiquetas"
   | "VisitasList";
 
 interface BarraLateralProps {
   abierta: boolean;
+  anchoFlexible: boolean;
   vistaActual: Vista;
   onCambiarVista: (vista: Vista) => void;
   onCerrar: () => void;
+  onIrASesion: (sesion: SesionProgramada) => void;
 }
 
 export default function BarraLateral({
   abierta,
+  anchoFlexible,
   vistaActual,
   onCambiarVista,
   onCerrar,
+  onIrASesion,
 }: BarraLateralProps) {
   useEffect(() => {
     if (!abierta) return;
@@ -39,11 +45,10 @@ export default function BarraLateral({
     return () => document.removeEventListener("keydown", cerrarConEscape);
   }, [abierta, onCerrar]);
 
-  if (!abierta) return null;
-
   const estiloOpcion = (vista: Vista) =>
     `flex w-full items-center gap-3 !border-0 !px-3 !py-2.5 !text-left !shadow-none ${
-      vistaActual === vista
+      vistaActual === vista ||
+      (vista === "FamiliaList" && vistaActual === "FamiliaDetalle")
         ? "!bg-zinc-800 text-white"
         : "!bg-transparent text-zinc-300 hover:!bg-zinc-800 hover:text-white"
     }`;
@@ -55,78 +60,87 @@ export default function BarraLateral({
 
   return (
     <div
-      className="fixed inset-0 z-[90] bg-black/60"
+      className={`${
+        abierta ? "fixed inset-0 z-[90] bg-black/60" : "hidden"
+      } min-[1100px]:relative min-[1100px]:inset-auto min-[1100px]:z-auto min-[1100px]:block min-[1100px]:h-full min-[1100px]:w-72 min-[1100px]:shrink-0 min-[1100px]:bg-transparent ${
+        anchoFlexible
+          ? "min-[1100px]:min-w-0 min-[1100px]:flex-1"
+          : ""
+      }`}
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onCerrar();
       }}
     >
       <aside
-        role="dialog"
-        aria-modal="true"
+        className="sidebar-shell flex h-full min-h-0 w-72 max-w-[85vw] min-w-0 flex-col overflow-hidden bg-neutral-900 p-4 text-white shadow-2xl min-[1100px]:w-full min-[1100px]:max-w-none min-[1100px]:shadow-none"
+        role={abierta ? "dialog" : undefined}
+        aria-modal={abierta ? true : undefined}
         aria-label="Navegación principal"
-        className="flex h-full w-72 max-w-[85vw] flex-col bg-neutral-900 p-4 text-white shadow-2xl"
       >
         <div className="mb-5 flex items-center justify-between border-b border-zinc-700 pb-3">
-          <h2 className="text-sm font-semibold">Navegación</h2>
+          <h2 className="sidebar-label text-sm font-semibold">Navegación</h2>
           <button
             type="button"
             onClick={onCerrar}
             aria-label="Cerrar menú"
-            className="!border-0 !bg-transparent !p-2 !shadow-none text-zinc-400 hover:text-white"
+            className="!border-0 !bg-transparent !p-2 !shadow-none text-zinc-400 hover:text-white min-[1100px]:hidden"
           >
             <X size={18} aria-hidden="true" />
           </button>
         </div>
 
-        <section>
-          <h3 className="mb-2 px-3 text-xs font-medium uppercase tracking-wide text-zinc-500">
+        <section className="flex min-h-0 flex-1 flex-col">
+          <h3 className="sidebar-label mb-2 px-3 text-xs font-medium uppercase tracking-wide text-zinc-500">
             Visitas
           </h3>
-          <button
-            type="button"
-            onClick={() => elegirVista("VisitasList")}
-            className={estiloOpcion("VisitasList")}
-          >
-            <ListChecks size={18} aria-hidden="true" />
-            <span>Lista de visitas</span>
-          </button>
+          <VisitasList
+            compact
+            onSeleccionarSesion={(sesion) => {
+              onIrASesion(sesion);
+              onCerrar();
+            }}
+          />
         </section>
 
-        <section className="mt-6 border-t border-zinc-700 pt-4">
-          <h3 className="mb-2 px-3 text-xs font-medium uppercase tracking-wide text-zinc-500">
+        <section className="mt-6 shrink-0 border-t border-zinc-700 pt-4">
+          <h3 className="sidebar-label mb-2 px-3 text-xs font-medium uppercase tracking-wide text-zinc-500">
             Otros componentes
           </h3>
           <button
             type="button"
             onClick={() => elegirVista("calendario")}
-            className={estiloOpcion("calendario")}
+            title="Calendario"
+            className={`sidebar-menu-option ${estiloOpcion("calendario")}`}
           >
             <CalendarDays size={18} aria-hidden="true" />
-            <span>Calendario</span>
+            <span className="sidebar-label">Calendario</span>
           </button>
           <button
             type="button"
             onClick={() => elegirVista("AdministradorEtiquetas")}
-            className={estiloOpcion("AdministradorEtiquetas")}
+            title="Administrar etiquetas"
+            className={`sidebar-menu-option ${estiloOpcion("AdministradorEtiquetas")}`}
           >
             <Tags size={18} aria-hidden="true" />
-            <span>Administrar etiquetas</span>
+            <span className="sidebar-label">Administrar etiquetas</span>
           </button>
           <button
             type="button"
             onClick={() => elegirVista("FamiliaList")}
-            className={estiloOpcion("FamiliaList")}
+            title="Administrar familias"
+            className={`sidebar-menu-option ${estiloOpcion("FamiliaList")}`}
           >
             <Users size={18} aria-hidden="true" />
-            <span>Administrar familias</span>
+            <span className="sidebar-label">Administrar familias</span>
           </button>
           <button
             type="button"
             onClick={() => elegirVista("FamiliaForm")}
-            className={estiloOpcion("FamiliaForm")}
+            title="Registrar familia"
+            className={`sidebar-menu-option ${estiloOpcion("FamiliaForm")}`}
           >
             <UserPlus size={18} aria-hidden="true" />
-            <span>Registrar familia</span>
+            <span className="sidebar-label">Registrar familia</span>
           </button>
         </section>
       </aside>

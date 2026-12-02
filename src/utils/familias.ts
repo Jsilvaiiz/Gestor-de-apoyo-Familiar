@@ -21,10 +21,12 @@ export interface SesionReprogramada {
 
 export interface Familia {
   id: string;
+  numeroFamilia: number;
   nombre: string;
   representante: string;
   telefono: string;
   direccion: string;
+  ninoSano: boolean;
   fechaInicio?: string;
   sesionesReprogramadas?: SesionReprogramada[];
   sesionesRealizadas?: string[];
@@ -34,6 +36,7 @@ export interface Familia {
   archivada?: boolean;
   etiquetas?: string[];
   observaciones?: Observacion[];
+  comentariosVisita?: Record<string, Observacion[]>;
 }
 
 async function escribirFamilias(familias: Familia[]): Promise<void> {
@@ -61,6 +64,155 @@ function esFechaValida(fecha: string): boolean {
   );
 }
 
+type FamiliaPersistida = Omit<Familia, "numeroFamilia" | "ninoSano"> & {
+  numeroFamilia?: unknown;
+  ninoSano?: unknown;
+};
+
+function esFamiliaPersistida(valor: unknown): valor is FamiliaPersistida {
+  if (typeof valor !== "object" || valor === null || Array.isArray(valor)) {
+    return false;
+  }
+
+  const familia = valor as Record<string, unknown>;
+  return (
+    typeof familia.id === "string" &&
+    typeof familia.nombre === "string" &&
+    typeof familia.representante === "string" &&
+    typeof familia.telefono === "string" &&
+    typeof familia.direccion === "string"
+  );
+}
+
+function esObservacionPersistida(valor: unknown): valor is Observacion {
+  if (typeof valor !== "object" || valor === null || Array.isArray(valor)) {
+    return false;
+  }
+  const observacion = valor as Record<string, unknown>;
+  return (
+    typeof observacion.id === "string" &&
+    typeof observacion.texto === "string" &&
+    typeof observacion.fechaCreacion === "string"
+  );
+}
+
+function migrarComentariosVisita(familia: Familia): {
+  comentariosVisita: Record<string, Observacion[]> | undefined;
+  actualizadas: boolean;
+} {
+  const guardados = familia.comentariosVisita;
+  if (!guardados || typeof guardados !== "object" || Array.isArray(guardados)) {
+    return { comentariosVisita: guardados, actualizadas: false };
+  }
+
+  const comentariosVisita = { ...guardados };
+  let actualizadas = false;
+  for (const [clave, datos] of Object.entries(guardados)) {
+    const [familiaId, fechaAPS, fechaASL, ...resto] = clave.split(":");
+    if (
+      familiaId !== familia.id ||
+      resto.length > 0 ||
+      !fechaAPS ||
+      !fechaASL ||
+      fechaAPS === "-" ||
+      fechaASL === "-" ||
+      !esFechaValida(fechaAPS) ||
+      !esFechaValida(fechaASL) ||
+      !Array.isArray(datos)
+    ) {
+      continue;
+    }
+
+    const observaciones = datos.filter(esObservacionPersistida);
+    if (observaciones.length === 0) continue;
+
+    for (const claveSeparada of [
+      `${familiaId}:${fechaAPS}:-`,
+      `${familiaId}:-:${fechaASL}`,
+    ]) {
+      const destino = Array.isArray(comentariosVisita[claveSeparada])
+        ? comentariosVisita[claveSeparada]
+        : [];
+      const idsExistentes = new Set(destino.map((observacion) => observacion.id));
+      const nuevas = observaciones.filter(
+        (observacion) => !idsExistentes.has(observacion.id)
+      );
+      if (nuevas.length > 0) {
+        comentariosVisita[claveSeparada] = [...destino, ...nuevas];
+        actualizadas = true;
+      }
+    }
+  }
+
+  return {
+    comentariosVisita: actualizadas ? comentariosVisita : guardados,
+    actualizadas,
+  };
+}
+
+function normalizarFamilias(datos: unknown[]): {
+  familias: Familia[];
+  actualizadas: boolean;
+} {
+  const registros = datos.map((dato) => {
+    if (!esFamiliaPersistida(dato)) {
+      throw new Error("El archivo de familias contiene un registro no válido");
+    }
+    return dato;
+  });
+  const numerosReservados = new Set<number>();
+  const numerosOriginales = registros.map((familia) => {
+    const numero = familia.numeroFamilia;
+    if (
+      typeof numero === "number" &&
+      Number.isSafeInteger(numero) &&
+      numero > 0 &&
+      !numerosReservados.has(numero)
+    ) {
+      numerosReservados.add(numero);
+      return numero;
+    }
+    return null;
+  });
+
+  let siguienteNumero = 1;
+  let actualizadas = false;
+  const familias = registros.map((familia, indice): Familia => {
+    let numeroFamilia = numerosOriginales[indice];
+    if (numeroFamilia === null) {
+      while (numerosReservados.has(siguienteNumero)) {
+        siguienteNumero += 1;
+      }
+      numeroFamilia = siguienteNumero;
+      numerosReservados.add(numeroFamilia);
+      siguienteNumero += 1;
+    }
+
+    const ninoSano =
+      typeof familia.ninoSano === "boolean" ? familia.ninoSano : false;
+    if (
+      familia.numeroFamilia !== numeroFamilia ||
+      familia.ninoSano !== ninoSano
+    ) {
+      actualizadas = true;
+    }
+
+    const familiaNormalizada = {
+      ...familia,
+      numeroFamilia,
+      ninoSano,
+    } as Familia;
+    const migracionComentarios = migrarComentariosVisita(familiaNormalizada);
+    if (migracionComentarios.actualizadas) actualizadas = true;
+
+    return {
+      ...familiaNormalizada,
+      comentariosVisita: migracionComentarios.comentariosVisita,
+    };
+  });
+
+  return { familias, actualizadas };
+}
 
 export async function leerFamilias(): Promise<Familia[]> {
   const archivo = await obtenerArchivoFamilias();
@@ -75,22 +227,23 @@ export async function leerFamilias(): Promise<Familia[]> {
     "descifrar_datos",
     { contenido }
   );
-  const familias = JSON.parse(descifrado.contenido);
+  const datos: unknown = JSON.parse(descifrado.contenido);
 
-  if (!Array.isArray(familias)) {
+  if (!Array.isArray(datos)) {
     throw new Error("El archivo de familias no es válido");
   }
 
-  if (!descifrado.cifrado) {
-    await escribirFamilias(familias as Familia[]);
+  const normalizadas = normalizarFamilias(datos);
+  if (!descifrado.cifrado || normalizadas.actualizadas) {
+    await escribirFamilias(normalizadas.familias);
   }
 
-  return familias as Familia[];
+  return normalizadas.familias;
 }
 
 
 export async function guardarFamilia(
-  familia: Familia
+  familia: Omit<Familia, "numeroFamilia">
 ): Promise<void> {
   const familias = await leerFamilias();
 
@@ -104,7 +257,12 @@ export async function guardarFamilia(
     throw new Error("Esta familia ya está registrada");
   }
 
-  familias.push(familia);
+  const numeroFamilia =
+    familias.reduce(
+      (mayor, actual) => Math.max(mayor, actual.numeroFamilia),
+      0
+    ) + 1;
+  familias.push({ ...familia, numeroFamilia });
 
   await escribirFamilias(familias);
 }
@@ -266,6 +424,131 @@ export async function editarObservacionFamilia(
   const familiaActualizada = {
     ...familia,
     observaciones: observacionesActualizadas,
+  };
+  familias[indiceFamilia] = familiaActualizada;
+  await escribirFamilias(familias);
+
+  return familiaActualizada;
+}
+
+export async function agregarObservacionFamilia(
+  familiaId: string,
+  texto: string
+): Promise<Familia> {
+  const textoNuevo = texto.trim();
+  if (!textoNuevo) {
+    throw new Error("El comentario no puede quedar vacío");
+  }
+  if (textoNuevo.length > 2000) {
+    throw new Error("El comentario no puede superar los 2000 caracteres");
+  }
+
+  const familias = await leerFamilias();
+  const indiceFamilia = familias.findIndex((familia) => familia.id === familiaId);
+  if (indiceFamilia === -1) {
+    throw new Error("La familia ya no existe");
+  }
+
+  const familiaActualizada = {
+    ...familias[indiceFamilia],
+    observaciones: [
+      ...(familias[indiceFamilia].observaciones ?? []),
+      {
+        id: crypto.randomUUID(),
+        texto: textoNuevo,
+        fechaCreacion: new Date().toISOString(),
+      },
+    ],
+  };
+  familias[indiceFamilia] = familiaActualizada;
+  await escribirFamilias(familias);
+
+  return familiaActualizada;
+}
+
+export async function agregarObservacionVisitaFamilia(
+  familiaId: string,
+  claveSesion: string,
+  texto: string
+): Promise<Familia> {
+  const textoNuevo = texto.trim();
+  if (!textoNuevo) {
+    throw new Error("El comentario no puede quedar vacío");
+  }
+  if (textoNuevo.length > 2000) {
+    throw new Error("El comentario no puede superar los 2000 caracteres");
+  }
+
+  const familias = await leerFamilias();
+  const indiceFamilia = familias.findIndex((familia) => familia.id === familiaId);
+  if (indiceFamilia === -1) {
+    throw new Error("La familia ya no existe");
+  }
+
+  const familia = familias[indiceFamilia];
+  const comentariosVisita = familia.comentariosVisita ?? {};
+  const comentarios = comentariosVisita[claveSesion] ?? [];
+  const familiaActualizada = {
+    ...familia,
+    comentariosVisita: {
+      ...comentariosVisita,
+      [claveSesion]: [
+        ...comentarios,
+        {
+          id: crypto.randomUUID(),
+          texto: textoNuevo,
+          fechaCreacion: new Date().toISOString(),
+        },
+      ],
+    },
+  };
+  familias[indiceFamilia] = familiaActualizada;
+  await escribirFamilias(familias);
+
+  return familiaActualizada;
+}
+
+export async function editarObservacionVisitaFamilia(
+  familiaId: string,
+  claveSesion: string,
+  observacionId: string,
+  texto: string
+): Promise<Familia> {
+  const textoActualizado = texto.trim();
+  if (!textoActualizado) {
+    throw new Error("El comentario no puede quedar vacío");
+  }
+  if (textoActualizado.length > 2000) {
+    throw new Error("El comentario no puede superar los 2000 caracteres");
+  }
+
+  const familias = await leerFamilias();
+  const indiceFamilia = familias.findIndex((familia) => familia.id === familiaId);
+  if (indiceFamilia === -1) {
+    throw new Error("La familia ya no existe");
+  }
+
+  const familia = familias[indiceFamilia];
+  const comentariosVisita = familia.comentariosVisita ?? {};
+  const comentarios = comentariosVisita[claveSesion] ?? [];
+  const indiceComentario = comentarios.findIndex(
+    (comentario) => comentario.id === observacionId
+  );
+  if (indiceComentario === -1) {
+    throw new Error("El comentario de la visita ya no existe");
+  }
+
+  const comentariosActualizados = [...comentarios];
+  comentariosActualizados[indiceComentario] = {
+    ...comentariosActualizados[indiceComentario],
+    texto: textoActualizado,
+  };
+  const familiaActualizada = {
+    ...familia,
+    comentariosVisita: {
+      ...comentariosVisita,
+      [claveSesion]: comentariosActualizados,
+    },
   };
   familias[indiceFamilia] = familiaActualizada;
   await escribirFamilias(familias);

@@ -2,27 +2,26 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { leerFamilias, type Familia } from '../utils/familias'
 import { leerEtiquetas, type Etiqueta } from '../utils/etiquetas'
 import {
-  calcularEtapasRutaRegular,
   calcularSesionesRutaRegular,
-  SESIONES_POR_ETAPA,
+  obtenerClaveSesion,
   type EtapaRutaRegular,
   type SesionProgramada,
 } from '../utils/rutaRegular'
 import SnippetSesionProgramada from './SnippetSesionProgramada'
 import { useCalendarSessionDrag } from './useCalendarSessionDrag'
 import {
-  BotonNuevaEtiquetaCalendario,
-  EtiquetaDiaCalendario,
-  EtiquetasCalendarioProvider,
-  useEtiquetasCalendario,
-} from './SnippetEtiquetasCalendario'
+  BotonNuevoRecordatorioCalendario,
+  RecordatorioDiaCalendario,
+  RecordatoriosCalendarioProvider,
+  useRecordatoriosCalendario,
+} from './SnippetRecordatoriosCalendario'
 
 const WEEKDAYS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom']
 const ETAPA_ESTILOS: Record<EtapaRutaRegular, string> = {
-  1: 'bg-purple-400 text-white',
-  2: 'bg-yellow-400 text-zinc-900',
-  3: 'bg-blue-800 text-white',
-  4: 'bg-violet-700 text-white',
+  1: 'bg-violet-200 text-zinc-900',
+  2: 'bg-amber-200 text-zinc-900',
+  3: 'bg-sky-200 text-zinc-900',
+  4: 'bg-purple-200 text-zinc-900',
 }
 const NOMBRE_ETAPA: Record<EtapaRutaRegular, string> = {
   1: 'Etapa I',
@@ -36,6 +35,7 @@ interface SnippetCalendarProps {
   onSelectDate: (date: Date) => void;
   visibleMonth: Date;
   onVisibleMonthChange: (month: Date) => void;
+  onVerFichaFamilia: (familiaId: string) => void;
 }
 
 function toDateKey(date: Date) {
@@ -45,26 +45,17 @@ function toDateKey(date: Date) {
   return `${year}-${month}-${day}`
 }
 
-function getSesionKey(sesion: SesionProgramada) {
-  return [
-    sesion.familia.id,
-    sesion.esAPS ? toDateKey(sesion.fechaOriginal) : '-',
-    sesion.esASL && sesion.fechaOriginalASL
-      ? toDateKey(sesion.fechaOriginalASL)
-      : '-',
-  ].join(':')
-}
-
 function CalendarioContenido({
   selectedDate,
   onSelectDate,
   visibleMonth,
   onVisibleMonthChange,
+  onVerFichaFamilia,
 }: SnippetCalendarProps) {
   const {
-    etiquetas: etiquetasCalendario,
-    fechaDestinoArrastre: fechaDestinoEtiqueta,
-  } = useEtiquetasCalendario()
+    recordatorios: recordatoriosCalendario,
+    fechaDestinoArrastre: fechaDestinoRecordatorio,
+  } = useRecordatoriosCalendario()
   const todayKey = toDateKey(new Date())
   const [familias, setFamilias] = useState<Familia[]>([])
   const [etiquetas, setEtiquetas] = useState<Etiqueta[]>([])
@@ -169,6 +160,10 @@ function CalendarioContenido({
     () => calcularSesionesRutaRegular(familiasVisibles),
     [familiasVisibles]
   )
+  const sesionesPorSemanaTodas = useMemo(
+    () => calcularSesionesRutaRegular(familiasActivas),
+    [familiasActivas]
+  )
 
   const selectedDateKey = toDateKey(selectedDate)
   const todasLasFamiliasSeleccionadas =
@@ -214,7 +209,7 @@ function CalendarioContenido({
 
           <div className="relative z-40 grid grid-cols-[1fr_auto_1fr] items-center py-1 text-sm font-medium text-zinc-400">
             <div className="relative flex items-center gap-1 justify-self-start pl-2">
-              <BotonNuevaEtiquetaCalendario fecha={selectedDate} />
+              <BotonNuevoRecordatorioCalendario fecha={selectedDate} />
               <button
                 type="button"
                 aria-expanded={filtroFamiliasAbierto}
@@ -312,24 +307,6 @@ function CalendarioContenido({
             const weekDays = calendarDays.slice(weekIndex * 7, weekIndex * 7 + 7)
             const weekKey = toDateKey(weekDays[0])
             const sesionesSemana = sesionesPorSemana.get(weekKey) ?? []
-            const etapasSemana = calcularEtapasRutaRegular(familiasVisibles, weekDays[0])
-            const detalleSesiones = sesionesSemana
-              .map((sesion) =>
-                `${sesion.familia.nombre} (${[
-                  sesion.esAPS
-                    ? `APS: sesión ${sesion.numeroSesion}, ${NOMBRE_ETAPA[sesion.etapa]}, mes ${sesion.numeroMes}`
-                    : null,
-                  sesion.esASL ? `ASL: mes ${sesion.numeroMesASL}` : null,
-                ]
-                  .filter(Boolean)
-                  .join(" · ")})`
-              )
-              .join(', ')
-            const detalleEtapas = etapasSemana
-              .map(({ familia, etapa, numeroMes }) =>
-                `${familia.nombre}: ${NOMBRE_ETAPA[etapa]}, mes ${numeroMes}`
-              )
-              .join(', ')
 
             return (
               <div
@@ -344,22 +321,31 @@ function CalendarioContenido({
                   const sesionesDelDia = sesionesSemana.filter(
                     (sesion) => toDateKey(sesion.fecha) === dateKey
                   )
-                  const etiquetasDelDia = etiquetasCalendario.filter(
-                    (etiqueta) => etiqueta.fecha === dateKey
+                  const sesionesProgramadasDelDia = (
+                    sesionesPorSemanaTodas.get(weekKey) ?? []
+                  ).filter((sesion) => toDateKey(sesion.fecha) === dateKey)
+                  const recordatoriosDelDia = recordatoriosCalendario.filter(
+                    (recordatorio) => recordatorio.fecha === dateKey
                   )
-                  const fondoDia = isToday
-                    ? '!bg-[#0C3956]'
-                    : isWeekend
-                      ? '!bg-zinc-700'
-                      : sesionesSemana.length > 0
-                        ? '!bg-teal-950/70'
-                        : '!bg-zinc-800'
-                  const ariaLabel = `${date.toLocaleDateString('es-ES')}${
-                    detalleSesiones ? `. Sesiones esta semana: ${detalleSesiones}` : ''
-                  }${detalleEtapas ? `. Etapas esta semana: ${detalleEtapas}` : ''}`
-                  const title = [detalleSesiones, detalleEtapas]
-                    .filter(Boolean)
-                    .join(' | ')
+                  const compactarRecordatorios = recordatoriosDelDia.length > 2
+                  const fondoDia = isWeekend ? 'bg-zinc-600' : 'bg-zinc-700'
+                  const detalleSesionesDia = sesionesDelDia
+                    .map((sesion) =>
+                      `${sesion.familia.nombre} (${[
+                        sesion.esAPS
+                          ? `APS: sesión ${sesion.numeroSesion}, ${NOMBRE_ETAPA[sesion.etapa]}, mes ${sesion.numeroMes}`
+                          : null,
+                        sesion.esASL ? `ASL: mes ${sesion.numeroMesASL}` : null,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')})`
+                    )
+                    .join(', ')
+                  const ariaLabel = `${date.toLocaleDateString('es-CL')}${
+                    detalleSesionesDia
+                      ? `. Visitas del día: ${detalleSesionesDia}`
+                      : ''
+                  }`
 
                   return (
                     <div
@@ -367,13 +353,13 @@ function CalendarioContenido({
                       data-calendar-date={dateKey}
                       className={`calendar-day-cell relative min-h-0 min-w-0 border-b-[0.5px] border-r-[0.5px] ${
                         [
-                          ...(sesionesDelDia.some((sesion) => getSesionKey(sesion) === sesionAbiertaKey)
+                          ...(sesionesDelDia.some((sesion) => obtenerClaveSesion(sesion) === sesionAbiertaKey)
                             ? ['z-30']
                             : []),
                           ...(fechaDestinoArrastre === dateKey
                             ? ['z-20 ring-2 ring-inset ring-sky-400']
                             : []),
-                          ...(fechaDestinoEtiqueta === dateKey
+                          ...(fechaDestinoRecordatorio === dateKey
                             ? ['z-20 ring-2 ring-inset ring-emerald-400']
                             : []),
                         ].join(' ')
@@ -383,14 +369,12 @@ function CalendarioContenido({
                         type="button"
                         aria-label={ariaLabel}
                         aria-pressed={selectedDateKey === dateKey}
-                        title={title || undefined}
+                        title={detalleSesionesDia || undefined}
                         onClick={() => onSelectDate(date)}
                         className={`calendar-day absolute inset-0 flex w-full flex-col items-start justify-start outline-none border-none rounded-none! shadow-none! ${fondoDia} p-1 text-left transition hover:bg-zinc-800 ${
                           isCurrentMonth ? 'text-white' : 'text-zinc-400'
                         } ${
                           !isCurrentMonth && !isToday ? 'calendar-day--outside' : ''
-                        } ${
-                          isWeekend ? 'calendar-day--muted' : ''
                         } ${selectedDateKey === dateKey ? 'bg-blue-950/60 ring-2 ring-inset ring-blue-500' : ''}`}
                       >
                         <span
@@ -405,11 +389,11 @@ function CalendarioContenido({
                           {date.getDate()}
                         </span>
                       </button>
-                      {(sesionesDelDia.length > 0 || etiquetasDelDia.length > 0) && (
+                      {(sesionesDelDia.length > 0 || recordatoriosDelDia.length > 0) && (
                         <div
                           className="pointer-events-none absolute z-10 flex flex-row items-center overflow-visible"
                           style={{
-                            top: 28,
+                            top: 24,
                             left: 2,
                             right: 4,
                             bottom: 2,
@@ -417,39 +401,43 @@ function CalendarioContenido({
                         >
                           {sesionesDelDia.length > 0 && (
                             <div
-                              className={`pointer-events-none flex min-w-0 flex-col items-center justify-center overflow-visible ${
-                                etiquetasDelDia.length > 0 ? 'w-[68%]' : 'w-full'
+                              className={`pointer-events-none grid h-full min-h-0 min-w-0 gap-0.5 overflow-visible ${
+                                recordatoriosDelDia.length === 0
+                                  ? 'w-full'
+                                  : sesionesDelDia.length > 2
+                                    ? 'w-[78%]'
+                                    : compactarRecordatorios
+                                      ? 'w-[64%]'
+                                      : 'w-[72%]'
                               }`}
                               style={{
-                                gap: Math.max(0, 3 - sesionesDelDia.length),
+                                gridTemplateColumns: `repeat(${sesionesDelDia.length}, minmax(0, 1fr))`,
+                                gridTemplateRows: 'minmax(0, 1fr)',
                               }}
                             >
                               {sesionesDelDia.map((sesion, indice) => (
                                 <SnippetSesionProgramada
-                                  key={`${sesion.familia.id}-${indice}`}
+                                  key={obtenerClaveSesion(sesion)}
                                   sesion={sesion}
                                   etiquetas={etiquetas}
                                   cantidadEnElDia={sesionesDelDia.length}
                                   altoDisponible={
                                     altoFilaCalendario > 0
                                       ? Math.max(
-                                          10,
-                                          (altoFilaCalendario -
-                                            32 -
-                                            Math.max(0, sesionesDelDia.length - 1)) /
-                                            sesionesDelDia.length
+                                          1,
+                                          Math.min(60, altoFilaCalendario - 26)
                                         )
                                       : undefined
                                   }
-                                  abierta={sesionAbiertaKey === getSesionKey(sesion)}
+                                  abierta={sesionAbiertaKey === obtenerClaveSesion(sesion)}
                                   onStartDrag={iniciarArrastre}
                                   onClick={(sesionClicada, event) => {
                                     event.stopPropagation()
-                                    if (debeIgnorarClick()) {
+                                    if (debeIgnorarClick(sesionClicada)) {
                                       event.preventDefault()
                                       return
                                     }
-                                    const sesionKey = getSesionKey(sesionClicada)
+                                    const sesionKey = obtenerClaveSesion(sesionClicada)
                                     setSesionAbiertaKey((abierta) =>
                                       abierta === sesionKey ? null : sesionKey
                                     )
@@ -463,40 +451,44 @@ function CalendarioContenido({
                                       )
                                     )
                                   }
+                                  onVerFichaFamilia={onVerFichaFamilia}
                                   onCerrar={() => setSesionAbiertaKey(null)}
                                 />
                               ))}
                             </div>
                           )}
-                          {etiquetasDelDia.length > 0 && (
+                          {recordatoriosDelDia.length > 0 && (
                             <div
-                              className={`pointer-events-none flex min-w-0 flex-col items-end justify-center gap-1 ${
-                                sesionesDelDia.length > 0 ? 'w-[32%]' : 'ml-auto w-full'
+                              className={`calendar-reminder-list pointer-events-none flex min-w-0 flex-col items-end justify-center ${
+                                compactarRecordatorios
+                                  ? 'h-full min-h-0 max-h-full gap-0 overflow-y-auto'
+                                  : 'gap-1'
+                              } ${
+                                sesionesDelDia.length > 0
+                                  ? sesionesDelDia.length > 2
+                                    ? 'w-[22%]'
+                                    : compactarRecordatorios
+                                      ? 'w-[36%]'
+                                      : 'w-[28%]'
+                                  : 'ml-auto w-full'
                               }`}
                             >
-                              {etiquetasDelDia.map((etiqueta) => (
-                                <EtiquetaDiaCalendario
-                                  key={etiqueta.id}
-                                  etiqueta={etiqueta}
+                              {recordatoriosDelDia.map((recordatorio) => (
+                                <RecordatorioDiaCalendario
+                                  key={recordatorio.id}
+                                  recordatorio={recordatorio}
                                   fecha={date}
+                                  compacto={compactarRecordatorios}
+                                  sesion={sesionesProgramadasDelDia.find(
+                                    (sesion) =>
+                                      sesion.familia.id === recordatorio.familiaId
+                                  )}
                                   onSelectDate={onSelectDate}
                                 />
                               ))}
                             </div>
                           )}
                         </div>
-                      )}
-                      {date.getDay() === 1 && etapasSemana.length > 0 && sesionesDelDia.length === 0 && (
-                        <span className="pointer-events-none absolute bottom-1 left-1 flex flex-wrap gap-0.5">
-                          {Array.from(new Set(etapasSemana.map(({ etapa }) => etapa))).map((etapa) => (
-                            <span
-                              key={etapa}
-                              className={`rounded px-1 text-[9px] leading-tight ${ETAPA_ESTILOS[etapa]}`}
-                            >
-                              {etapa}. {SESIONES_POR_ETAPA[etapa]} ses.
-                            </span>
-                          ))}
-                        </span>
                       )}
                     </div>
                   )
@@ -572,8 +564,8 @@ function CalendarioContenido({
 
 export default function SnippetCalendar(props: SnippetCalendarProps) {
   return (
-    <EtiquetasCalendarioProvider>
+    <RecordatoriosCalendarioProvider>
       <CalendarioContenido {...props} />
-    </EtiquetasCalendarioProvider>
+    </RecordatoriosCalendarioProvider>
   )
 }

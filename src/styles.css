@@ -1,14 +1,48 @@
 @import "tailwindcss";
 
-/* Tema oscuro: estilos base de la aplicación y del calendario. */
 :root {
+  --app-bg: #11161d;
+  --surface-primary: #191f28;
+  --surface-secondary: #222a35;
+  --surface-tertiary: #2c3744;
+  --surface-hover: #364353;
+  --border-subtle: #394655;
+  --text-primary: #e7edf3;
+  --text-secondary: #c1ccd8;
+  --text-muted: #93a1b1;
+  --accent: #9ab5d2;
+  --accent-hover: #b1c6dc;
+  --accent-button: #4c6784;
+  --accent-button-hover: #5d7895;
+  --focus-ring: #7898bc;
+  --status-error-surface: #3a292c;
+  --status-error-text: #e0a9ac;
+  --status-error-strong: #81545a;
+  --status-success-surface: #24352c;
+  --status-success-text: #a4c9ad;
+  --status-success-strong: #55795f;
+  --status-warning-surface: #383225;
+  --status-warning-text: #d7bd85;
+  --status-warning-strong: #74603b;
+  --status-purple-surface: #4a3e55;
+  --calendar-day-today: #354b63;
+  --calendar-day-outside: #1d242e;
+  --calendar-today-number: #6b89aa;
+  --calendar-today-number-text: #ffffff;
+  --calendar-selected-day: #2b3949;
+  --calendar-selection: #9bb8d7;
+  --calendar-reminder-surface: #32465b;
+  --calendar-reminder-hover: #3c5269;
+  --calendar-reminder-border: #526a82;
+  --calendar-reminder-text: #e2eaf2;
+  color-scheme: dark;
   font-family: Inter, Avenir, Helvetica, Arial, sans-serif;
   font-size: 16px;
   line-height: 24px;
   font-weight: 400;
 
-  color: #0f0f0f;
-  background-color: #f6f6f6;
+  color: var(--text-primary);
+  background-color: var(--app-bg);
 
   font-synthesis: none;
   text-rendering: optimizeLegibility;
@@ -17,36 +51,89 @@
   -webkit-text-size-adjust: 100%;
 }
 
-/* Tema oscuro: líneas explícitas en el borde de cada celda; los fondos van en .calendar-day. */
-.calendar-grid-lines {
-  border-color: #52525b;
+.visitas-sidebar-scrollbar {
+  scrollbar-color: rgba(121, 121, 121, 0.4) transparent;
+  scrollbar-width: thin;
 }
 
-.calendar-day-cell {
-  border-color: #52525b;
+.visitas-sidebar-scrollbar::-webkit-scrollbar {
+  width: 8px;
 }
 
-/* Tema oscuro: fines de semana y días ajenos al mes visible se atenúan. */
-.calendar-day--muted {
-  opacity: 0.62;
+.visitas-sidebar-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
 }
 
-.calendar-day--outside {
-  opacity: 0.48;
-  background-color: #18181b !important;
+.visitas-sidebar-scrollbar::-webkit-scrollbar-thumb {
+  background-clip: padding-box;
+  background-color: rgba(121, 121, 121, 0.4);
+  border: 2px solid transparent;
 }
 
-.calendar-day-number--outside {
-  color: #71717a;
+.visitas-sidebar-scrollbar::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(121, 121, 121, 0.7);
 }
 
-/* Tema oscuro: el día actual resalta incluso si cae en fin de semana. */
-.calendar-day--today {
-  background-color: #0c3956 !important;
+.calendar-visit-popover {
+  scrollbar-width: none;
 }
 
-.calendar-day-number--today {
-  background-color: #2563eb;
+.calendar-visit-popover::-webkit-scrollbar {
+  display: none;
+}
+
+.sidebar-shell {
+  container-name: sidebar;
+  container-type: inline-size;
+}
+
+.sidebar-visit-icon {
+  display: none;
+}
+
+.sidebar-visit-error-icon {
+  display: none;
+}
+
+@container sidebar (max-width: 120px) {
+  .sidebar-label {
+    display: none;
+  }
+
+  .sidebar-menu-option {
+    justify-content: center !important;
+    padding-left: 0.5rem !important;
+    padding-right: 0.5rem !important;
+  }
+
+  .sidebar-visit-option {
+    align-items: center !important;
+    flex-direction: row !important;
+    justify-content: center !important;
+    padding-left: 0.5rem !important;
+    padding-right: 0.5rem !important;
+  }
+
+  .sidebar-visit-icon {
+    display: block;
+  }
+
+  .sidebar-visit-empty {
+    display: flex;
+    justify-content: center;
+  }
+
+  .sidebar-visit-error {
+    align-items: center;
+    display: flex;
+    justify-content: center;
+    padding-left: 0.5rem !important;
+    padding-right: 0.5rem !important;
+  }
+
+  .sidebar-visit-error-icon {
+    display: block;
+  }
 }
 
 .container {
@@ -76,35 +163,33 @@
 
 a {
   font-weight: 500;
-  color: #646cff;
+  color: var(--accent);
   text-decoration: inherit;
 }
 
 a:hover {
-  color: #535bf2;
+  color: var(--accent-hover);
 }
 
 h1 {
-  text-align: center;
   font-weight: 600;
 }
 h2 {
-  text-align: center;
-  font-weight: 400;
+  font-weight: 600;
 }
 
 input,
 button {
-  border-radius: 8px;
+  border-radius: 6px;
   border: 1px solid transparent;
   padding: 0.6em 1.2em;
   font-size: 1em;
   font-weight: 500;
   font-family: inherit;
-  color: #0f0f0f;
-  background-color: #ffffff;
-  transition: border-color 0.25s;
-  box-shadow: 0 2px 2px rgba(0, 0, 0, 0.2);
+  color: var(--text-primary);
+  background-color: var(--surface-primary);
+  transition: color 0.15s, background-color 0.15s, border-color 0.15s;
+  box-shadow: none;
 }
 
 button {
@@ -112,11 +197,11 @@ button {
 }
 
 button:hover {
-  border-color: #396cd8;
+  border-color: var(--focus-ring);
 }
 button:active {
-  border-color: #396cd8;
-  background-color: #e8e8e8;
+  border-color: var(--focus-ring);
+  background-color: var(--surface-hover);
 }
 
 input,
@@ -124,46 +209,197 @@ button {
   outline: none;
 }
 
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible,
+button:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+input,
+textarea,
+select {
+  color: var(--text-primary);
+  border-color: var(--border-subtle);
+}
+
 #greet-input {
   margin-right: 5px;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    color: #f6f6f6;
-    background-color: #2f2f2f;
-  }
-
-  a:hover {
-    color: #24c8db;
-  }
-
-  input,
-  button {
-    color: #ffffff;
-    background-color: #0f0f0f98;
-  }
-  button:active {
-    background-color: #0f0f0f69;
-  }
+:is(
+  [class^="bg-neutral-950"], [class*=" bg-neutral-950"],
+  [class^="bg-zinc-950"], [class*=" bg-zinc-950"]
+) {
+  background-color: var(--app-bg) !important;
 }
 
-/* Tema claro: paleta pastel y contraste general de la interfaz. */
+:is(
+  [class^="bg-neutral-900"], [class*=" bg-neutral-900"],
+  [class^="bg-zinc-900"], [class*=" bg-zinc-900"],
+  [class^="!bg-zinc-900"], [class*=" !bg-zinc-900"]
+) {
+  background-color: var(--surface-primary) !important;
+}
+
+:is(
+  [class^="bg-zinc-800"], [class*=" bg-zinc-800"],
+  [class^="!bg-zinc-800"], [class*=" !bg-zinc-800"]
+) {
+  background-color: var(--surface-secondary) !important;
+}
+
+:is(
+  [class^="bg-zinc-700"], [class*=" bg-zinc-700"],
+  [class^="!bg-zinc-700"], [class*=" !bg-zinc-700"]
+) {
+  background-color: var(--surface-tertiary) !important;
+}
+
+:is(
+  [class^="bg-zinc-600"], [class*=" bg-zinc-600"],
+  [class^="!bg-zinc-600"], [class*=" !bg-zinc-600"]
+) {
+  background-color: var(--surface-hover) !important;
+}
+
+:is([class*="text-white"], [class*="text-zinc-100"]) {
+  color: var(--text-primary) !important;
+}
+
+:is([class*="text-zinc-200"], [class*="text-zinc-300"], [class*="text-gray-300"]) {
+  color: var(--text-secondary) !important;
+}
+
+:is([class*="text-zinc-400"], [class*="text-zinc-500"], [class*="text-gray-400"]) {
+  color: var(--text-muted) !important;
+}
+
+:is(
+  [class*="border-zinc-700"], [class*="border-zinc-800"],
+  [class*="border-zinc-900"]
+) {
+  border-color: var(--border-subtle) !important;
+}
+
+:is([class*="hover:bg-zinc-800"], [class*="hover:bg-zinc-700"]):hover {
+  background-color: var(--surface-hover) !important;
+}
+
+:is([class*="hover:text-white"]):hover {
+  color: var(--text-primary) !important;
+}
+
+:is(
+  [class^="bg-blue-600"], [class*=" bg-blue-600"],
+  [class^="bg-blue-700"], [class*=" bg-blue-700"]
+) {
+  background-color: var(--accent-button) !important;
+}
+
+:is([class*="hover:bg-blue-600"], [class*="hover:bg-blue-700"]):hover {
+  background-color: var(--accent-button-hover) !important;
+}
+
+:is(
+  [class^="bg-red-900"], [class*=" bg-red-900"],
+  [class^="bg-red-950"], [class*=" bg-red-950"]
+) {
+  background-color: var(--status-error-surface) !important;
+}
+
+:is([class^="bg-red-600"], [class*=" bg-red-600"]) {
+  background-color: var(--status-error-strong) !important;
+}
+
+:is([class*="text-red-300"], [class*="text-red-400"]) {
+  color: var(--status-error-text) !important;
+}
+
+:is([class^="bg-green-900"], [class*=" bg-green-900"]) {
+  background-color: var(--status-success-surface) !important;
+}
+
+:is(
+  [class^="bg-green-600"], [class*=" bg-green-600"],
+  [class^="bg-green-700"], [class*=" bg-green-700"]
+) {
+  background-color: var(--status-success-strong) !important;
+}
+
+:is([class*="text-green-300"], [class*="text-green-400"]) {
+  color: var(--status-success-text) !important;
+}
+
+:is(
+  [class^="bg-yellow-900"], [class*=" bg-yellow-900"],
+  [class^="bg-amber-900"], [class*=" bg-amber-900"]
+) {
+  background-color: var(--status-warning-surface) !important;
+}
+
+:is([class^="bg-amber-700"], [class*=" bg-amber-700"]) {
+  background-color: var(--status-warning-strong) !important;
+}
+
+:is([class*="text-yellow-300"], [class*="text-amber-300"]) {
+  color: var(--status-warning-text) !important;
+}
+
+:is([class^="bg-purple-700"], [class*=" bg-purple-700"]) {
+  background-color: var(--status-purple-surface) !important;
+}
+
 :root[data-theme="claro"] {
   color-scheme: light;
-  color: #3d3540;
-  background-color: #fdfee0;
+  --app-bg: #f3f5f8;
+  --surface-primary: #ffffff;
+  --surface-secondary: #f7f9fc;
+  --surface-tertiary: #edf1f5;
+  --surface-hover: #e3eaf1;
+  --border-subtle: #d7dfe8;
+  --text-primary: #334155;
+  --text-secondary: #566579;
+  --text-muted: #78879a;
+  --accent: #52769b;
+  --accent-hover: #3f6285;
+  --accent-button: #b9cadd;
+  --accent-button-hover: #a9bfd5;
+  --focus-ring: #7898bc;
+  --status-error-surface: #faecec;
+  --status-error-text: #a3454a;
+  --status-error-strong: #c97b7e;
+  --status-success-surface: #eaf3ec;
+  --status-success-text: #3f7650;
+  --status-success-strong: #79a084;
+  --status-warning-surface: #faf2df;
+  --status-warning-text: #856b3f;
+  --status-warning-strong: #c6a567;
+  --status-purple-surface: #e7dff0;
+  --calendar-day-today: #e5eef7;
+  --calendar-day-outside: #edf0f4;
+  --calendar-today-number: #6b8eb3;
+  --calendar-today-number-text: #ffffff;
+  --calendar-selected-day: #e1ebf5;
+  --calendar-selection: #6c8eb5;
+  --calendar-reminder-surface: #e3edf7;
+  --calendar-reminder-hover: #d7e5f2;
+  --calendar-reminder-border: #b8cbdc;
+  --calendar-reminder-text: #3a526b;
+  color: var(--text-primary);
+  background-color: var(--app-bg);
 }
 
 :root[data-theme="claro"] body {
-  color: #3d3540;
-  background-color: #fdfee0;
+  color: var(--text-primary);
+  background-color: var(--app-bg);
 }
 
 :root[data-theme="claro"] #root,
 :root[data-theme="claro"] #root > div {
-  color: #3d3540;
-  background-color: #fdfee0 !important;
+  color: var(--text-primary);
+  background-color: var(--app-bg) !important;
 }
 
 :root[data-theme="claro"] [class*="bg-neutral-950"],
@@ -173,186 +409,342 @@ button {
 :root[data-theme="claro"] [class*=" bg-zinc-950"],
 :root[data-theme="claro"] [class^="bg-zinc-900"],
 :root[data-theme="claro"] [class*=" bg-zinc-900"] {
-  background-color: #ffe4e1 !important;
+  background-color: #ffffff !important;
 }
 
 :root[data-theme="claro"] [class^="bg-zinc-800"],
 :root[data-theme="claro"] [class*=" bg-zinc-800"],
 :root[data-theme="claro"] [class^="!bg-zinc-800"],
 :root[data-theme="claro"] [class*=" !bg-zinc-800"] {
-  background-color: #fff4e1 !important;
+  background-color: #f7f9fc !important;
 }
 
 :root[data-theme="claro"] [class^="bg-zinc-700"],
 :root[data-theme="claro"] [class*=" bg-zinc-700"],
+:root[data-theme="claro"] [class^="!bg-zinc-700"],
+:root[data-theme="claro"] [class*=" !bg-zinc-700"] {
+  background-color: #edf1f5 !important;
+}
+
 :root[data-theme="claro"] [class^="bg-zinc-600"],
-:root[data-theme="claro"] [class*=" bg-zinc-600"] {
-  background-color: #dce4f9 !important;
+:root[data-theme="claro"] [class*=" bg-zinc-600"],
+:root[data-theme="claro"] [class^="!bg-zinc-600"],
+:root[data-theme="claro"] [class*=" !bg-zinc-600"] {
+  background-color: #e3eaf1 !important;
 }
 
 :root[data-theme="claro"] [class^="bg-blue-600"],
 :root[data-theme="claro"] [class*=" bg-blue-600"] {
-  background-color: #b0c2f2 !important;
+  background-color: var(--accent-button) !important;
 }
 
 :root[data-theme="claro"] [class^="bg-blue-700"],
 :root[data-theme="claro"] [class*=" bg-blue-700"] {
-  background-color: #dce4f9 !important;
+  background-color: var(--accent-button) !important;
 }
 
 :root[data-theme="claro"] [class^="bg-purple-400"],
 :root[data-theme="claro"] [class*=" bg-purple-400"] {
-  background-color: #f5dcf9 !important;
+  background-color: #ddd4eb !important;
 }
 
 :root[data-theme="claro"] [class^="bg-yellow-400"],
 :root[data-theme="claro"] [class*=" bg-yellow-400"] {
-  background-color: #ffe1ae !important;
+  background-color: #f4e7bf !important;
 }
 
 :root[data-theme="claro"] [class^="bg-blue-800"],
 :root[data-theme="claro"] [class*=" bg-blue-800"] {
-  background-color: #b0c2f2 !important;
+  background-color: #c1d3e6 !important;
 }
 
 :root[data-theme="claro"] [class^="bg-violet-700"],
 :root[data-theme="claro"] [class*=" bg-violet-700"] {
-  background-color: #e9b0f2 !important;
+  background-color: #d7cbed !important;
 }
 
 :root[data-theme="claro"] [class*="text-white"],
 :root[data-theme="claro"] [class*="text-zinc-100"],
 :root[data-theme="claro"] [class*="text-zinc-200"],
 :root[data-theme="claro"] [class*="text-zinc-300"] {
-  color: #3d3540 !important;
+  color: #334155 !important;
 }
 
 :root[data-theme="claro"] [class*="text-gray-300"],
 :root[data-theme="claro"] [class*="text-gray-400"] {
-  color: #665c69 !important;
+  color: #566579 !important;
 }
 
 :root[data-theme="claro"] [class*="text-zinc-400"],
 :root[data-theme="claro"] [class*="text-zinc-500"] {
-  color: #665c69 !important;
+  color: #78879a !important;
 }
 
 :root[data-theme="claro"] [class*="border-zinc-700"],
 :root[data-theme="claro"] [class*="border-zinc-800"],
 :root[data-theme="claro"] [class*="border-zinc-900"] {
-  border-color: #e9b0f2 !important;
+  border-color: #d7dfe8 !important;
 }
 
 :root[data-theme="claro"] [class*="hover:bg-zinc-800"]:hover,
 :root[data-theme="claro"] [class*="hover:bg-zinc-700"]:hover {
-  background-color: #dce4f9 !important;
+  background-color: #e3eaf1 !important;
 }
 
 :root[data-theme="claro"] [class*="hover:text-white"]:hover {
-  color: #3d3540 !important;
+  color: #334155 !important;
 }
 
 :root[data-theme="claro"] [class^="bg-red-900"],
 :root[data-theme="claro"] [class*=" bg-red-900"] {
-  background-color: #ffe4e1 !important;
+  background-color: #faecec !important;
 }
 
 :root[data-theme="claro"] [class*="text-red-300"] {
-  color: #8f3434 !important;
+  color: #a3454a !important;
 }
 
 :root[data-theme="claro"] [class^="bg-green-900"],
 :root[data-theme="claro"] [class*=" bg-green-900"] {
-  background-color: #dcf9e4 !important;
+  background-color: #eaf3ec !important;
 }
 
 :root[data-theme="claro"] [class*="text-green-300"] {
-  color: #285d38 !important;
+  color: #3f7650 !important;
 }
 
 :root[data-theme="claro"] [class^="bg-yellow-900"],
 :root[data-theme="claro"] [class*=" bg-yellow-900"],
 :root[data-theme="claro"] [class^="bg-amber-900"],
 :root[data-theme="claro"] [class*=" bg-amber-900"] {
-  background-color: #fff4e1 !important;
+  background-color: #faf2df !important;
 }
 
 :root[data-theme="claro"] [class*="text-yellow-300"],
 :root[data-theme="claro"] [class*="text-amber-300"] {
-  color: #66512c !important;
+  color: #856b3f !important;
 }
 
 :root[data-theme="claro"] input,
 :root[data-theme="claro"] textarea,
 :root[data-theme="claro"] select {
-  color: #3d3540;
+  color: #334155;
   color-scheme: light !important;
 }
 
-/* Tema claro*/
-:root[data-theme="claro"] .calendar-grid-lines,
-:root[data-theme="claro"] .calendar-day-cell {
-  border-color: #dadce0 !important;
+.calendar-grid-lines,
+.calendar-day-cell {
+  border-color: var(--border-subtle) !important;
 }
 
-:root[data-theme="claro"] .calendar-shell {
-  background-color: #f8f9fa !important;
+.calendar-shell,
+.calendar-header {
+  background-color: var(--surface-primary) !important;
 }
 
-:root[data-theme="claro"] .calendar-header {
-  background-color: #f8f9fa !important;
+.calendar-reminder-chip {
+  border-color: var(--calendar-reminder-border) !important;
+  background-color: var(--calendar-reminder-surface) !important;
+  color: var(--calendar-reminder-text) !important;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 
-:root[data-theme="claro"] .calendar-day[class*="!bg-zinc-700"] {
-  background-color: #f1f3f4 !important;
+.calendar-reminder-chip:hover {
+  border-color: var(--calendar-reminder-border) !important;
+  background-color: var(--calendar-reminder-hover) !important;
 }
 
-:root[data-theme="claro"] .calendar-day[class*="!bg-zinc-800"] {
-  background-color: #ffffff !important;
+.calendar-reminder-preview {
+  border-color: var(--border-subtle);
+  background-color: var(--surface-primary);
+  color: var(--text-primary);
 }
 
-:root[data-theme="claro"] .calendar-day[class*="!bg-teal-950"] {
-  background-color: #dcf9e4 !important;
+.calendar-reminder-preview .text-muted {
+  color: var(--text-muted);
 }
 
-:root[data-theme="claro"] .calendar-day--today {
-  background-color: #dce4f9 !important;
+.calendar-reminder-preview .border-subtle {
+  border-color: var(--border-subtle);
 }
 
-:root[data-theme="claro"] .calendar-day[class*="bg-blue-950"] {
-  background-color: #b0c2f2 !important;
+.calendar-reminder-list {
+  scrollbar-color: var(--border-subtle) transparent;
+  scrollbar-width: thin;
 }
 
-:root[data-theme="claro"] .calendar-day[class*="ring-blue-500"] {
-  --tw-ring-color: #607dbd !important;
+.calendar-reminder-list::-webkit-scrollbar {
+  width: 4px;
 }
 
-:root[data-theme="claro"] .calendar-day.opacity-40 {
-  opacity: 0.7;
+.calendar-reminder-list::-webkit-scrollbar-track {
+  background: transparent;
 }
 
-:root[data-theme="claro"] .calendar-day--muted {
-  opacity: 0.62;
+.calendar-reminder-list::-webkit-scrollbar-thumb {
+  background-color: var(--border-subtle);
 }
 
-:root[data-theme="claro"] .calendar-day--outside {
-  opacity: 0.58;
-  background-color: #eef0f3 !important;
+.calendar-day--outside {
+  opacity: 0.68;
+  background-color: var(--calendar-day-outside) !important;
 }
 
-:root[data-theme="claro"] .calendar-day-number--outside {
-  color: #9ca3af;
+.calendar-day--today {
+  background-color: var(--calendar-day-today) !important;
 }
 
-:root[data-theme="claro"] .calendar-day--today {
-  background-color: #dce4f9 !important;
+.calendar-day-number--today {
+  background-color: var(--calendar-today-number);
+  color: var(--calendar-today-number-text) !important;
 }
 
-:root[data-theme="claro"] .calendar-day-number--today {
-  background-color: #4b6fc2;
-  color: #ffffff !important;
+.calendar-day[class*="bg-blue-950"] {
+  background-color: var(--calendar-selected-day) !important;
 }
 
-:root[data-theme="claro"] .calendar-day:hover {
-  background-color: #e8edf7 !important;
+.calendar-day[class*="ring-blue-500"] {
+  --tw-ring-color: var(--calendar-selection) !important;
+}
+
+.calendar-day:hover {
+  background-color: var(--surface-hover) !important;
+}
+
+.calendar-day--today:not([aria-pressed="true"]):hover {
+  background-color: var(--calendar-day-today) !important;
+}
+
+.calendar-day[aria-pressed="true"],
+.calendar-day[aria-pressed="true"]:hover {
+  background-color: var(--calendar-selected-day) !important;
+}
+
+@layer utilities {
+  :is([class^="!bg-zinc-950"], [class*=" !bg-zinc-950"]) {
+    background-color: var(--app-bg) !important;
+  }
+
+  :is([class^="!bg-zinc-900"], [class*=" !bg-zinc-900"]) {
+    background-color: var(--surface-primary) !important;
+  }
+
+  :is([class^="!bg-zinc-800"], [class*=" !bg-zinc-800"]) {
+    background-color: var(--surface-secondary) !important;
+  }
+
+  :is([class^="!bg-zinc-700"], [class*=" !bg-zinc-700"]) {
+    background-color: var(--surface-tertiary) !important;
+  }
+
+  :is([class^="!bg-zinc-600"], [class*=" !bg-zinc-600"]) {
+    background-color: var(--surface-hover) !important;
+  }
+
+  :is(
+    [class^="!bg-blue-600"], [class*=" !bg-blue-600"],
+    [class^="!bg-blue-700"], [class*=" !bg-blue-700"]
+  ) {
+    background-color: var(--accent-button) !important;
+  }
+
+  :is(
+    [class^="!bg-red-900"], [class*=" !bg-red-900"],
+    [class^="!bg-red-950"], [class*=" !bg-red-950"]
+  ) {
+    background-color: var(--status-error-surface) !important;
+  }
+
+  :is([class^="!bg-red-600"], [class*=" !bg-red-600"]) {
+    background-color: var(--status-error-strong) !important;
+  }
+
+  :is([class^="!bg-green-900"], [class*=" !bg-green-900"]) {
+    background-color: var(--status-success-surface) !important;
+  }
+
+  :is(
+    [class^="!bg-green-600"], [class*=" !bg-green-600"],
+    [class^="!bg-green-700"], [class*=" !bg-green-700"]
+  ) {
+    background-color: var(--status-success-strong) !important;
+  }
+
+  :is(
+    [class^="!bg-yellow-900"], [class*=" !bg-yellow-900"],
+    [class^="!bg-amber-900"], [class*=" !bg-amber-900"]
+  ) {
+    background-color: var(--status-warning-surface) !important;
+  }
+
+  :is([class^="!bg-amber-700"], [class*=" !bg-amber-700"]) {
+    background-color: var(--status-warning-strong) !important;
+  }
+
+  :is([class^="!bg-purple-700"], [class*=" !bg-purple-700"]) {
+    background-color: var(--status-purple-surface) !important;
+  }
+
+  :is(
+    [class^="!text-white"], [class*=" !text-white"],
+    [class^="!text-zinc-100"], [class*=" !text-zinc-100"]
+  ) {
+    color: var(--text-primary) !important;
+  }
+
+  :is(
+    [class^="!text-zinc-200"], [class*=" !text-zinc-200"],
+    [class^="!text-zinc-300"], [class*=" !text-zinc-300"]
+  ) {
+    color: var(--text-secondary) !important;
+  }
+
+  :is(
+    [class^="!text-zinc-400"], [class*=" !text-zinc-400"],
+    [class^="!text-zinc-500"], [class*=" !text-zinc-500"]
+  ) {
+    color: var(--text-muted) !important;
+  }
+
+  :is(
+    [class^="!text-red-300"], [class*=" !text-red-300"],
+    [class^="!text-red-400"], [class*=" !text-red-400"]
+  ) {
+    color: var(--status-error-text) !important;
+  }
+
+  :is(
+    [class^="!text-green-300"], [class*=" !text-green-300"],
+    [class^="!text-green-400"], [class*=" !text-green-400"]
+  ) {
+    color: var(--status-success-text) !important;
+  }
+
+  :is(
+    [class^="!text-yellow-300"], [class*=" !text-yellow-300"],
+    [class^="!text-amber-300"], [class*=" !text-amber-300"]
+  ) {
+    color: var(--status-warning-text) !important;
+  }
+
+  :is(
+    [class^="!border-zinc-700"], [class*=" !border-zinc-700"],
+    [class^="!border-zinc-800"], [class*=" !border-zinc-800"]
+  ) {
+    border-color: var(--border-subtle) !important;
+  }
+
+  .alertas-trigger {
+    background-color: #7f1d1d !important;
+    color: #ffffff !important;
+  }
+
+  .alertas-trigger:hover {
+    background-color: #dc2626 !important;
+  }
+
+  .alertas-trigger-count {
+    background-color: #450a0a !important;
+    color: #ffffff !important;
+  }
 }

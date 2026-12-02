@@ -2,10 +2,13 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Bell } from 'lucide-react'
 import { leerFamilias, type Familia } from '../utils/familias'
 import {
-  leerEtiquetasCalendario,
-  type EtiquetaCalendario,
-} from '../utils/etiquetasCalendario'
-import { calcularSesionesRutaRegular } from '../utils/rutaRegular'
+  leerRecordatoriosCalendario,
+  type RecordatorioCalendario,
+} from '../utils/recordatoriosCalendario'
+import {
+  calcularSesionesRutaRegular,
+  obtenerClaveSesion,
+} from '../utils/rutaRegular'
 import type { EtapaRutaRegular, SesionProgramada } from '../utils/rutaRegular'
 
 const NOMBRE_ETAPA: Record<EtapaRutaRegular, string> = {
@@ -17,7 +20,7 @@ const NOMBRE_ETAPA: Record<EtapaRutaRegular, string> = {
 
 interface SnippetAlertasProps {
   onSeleccionarSesion: (sesion: SesionProgramada) => void
-  onSeleccionarEtiqueta: (fecha: Date) => void
+  onSeleccionarRecordatorio: (fecha: Date) => void
 }
 
 function inicioDelDia(fecha: Date) {
@@ -37,10 +40,12 @@ function fechaDesdeClave(clave: string) {
 
 export default function SnippetAlertas({
   onSeleccionarSesion,
-  onSeleccionarEtiqueta,
+  onSeleccionarRecordatorio,
 }: SnippetAlertasProps) {
   const [familias, setFamilias] = useState<Familia[]>([])
-  const [etiquetasCalendario, setEtiquetasCalendario] = useState<EtiquetaCalendario[]>([])
+  const [recordatoriosCalendario, setRecordatoriosCalendario] = useState<
+    RecordatorioCalendario[]
+  >([])
   const [error, setError] = useState('')
   const [abiertas, setAbiertas] = useState(false)
   const contenedorRef = useRef<HTMLDivElement>(null)
@@ -50,13 +55,13 @@ export default function SnippetAlertas({
 
     async function cargarFamilias() {
       try {
-        const [datos, notas] = await Promise.all([
+        const [datos, recordatorios] = await Promise.all([
           leerFamilias(),
-          leerEtiquetasCalendario(),
+          leerRecordatoriosCalendario(),
         ])
         if (mounted) {
           setFamilias(datos.filter((familia) => familia.archivada !== true))
-          setEtiquetasCalendario(notas)
+          setRecordatoriosCalendario(recordatorios)
           setError('')
         }
       } catch (errorCarga) {
@@ -78,13 +83,13 @@ export default function SnippetAlertas({
     const actualizar = () => void cargarFamilias()
     void cargarFamilias()
     window.addEventListener('familias-actualizadas', actualizar)
-    window.addEventListener('etiquetas-calendario-actualizadas', actualizar)
+    window.addEventListener('recordatorios-calendario-actualizados', actualizar)
     document.addEventListener('mousedown', cerrarAlHacerClicFuera)
 
     return () => {
       mounted = false
       window.removeEventListener('familias-actualizadas', actualizar)
-      window.removeEventListener('etiquetas-calendario-actualizadas', actualizar)
+      window.removeEventListener('recordatorios-calendario-actualizados', actualizar)
       document.removeEventListener('mousedown', cerrarAlHacerClicFuera)
     }
   }, [])
@@ -110,16 +115,18 @@ export default function SnippetAlertas({
           return fecha >= hoy && fecha <= limite
         })
         .sort((a, b) => a.fecha.getTime() - b.fecha.getTime()),
-      etiquetas: etiquetasCalendario
-        .filter((etiqueta) => {
-          const fecha = fechaDesdeClave(etiqueta.fecha)
+      recordatorios: recordatoriosCalendario
+        .filter((recordatorio) => {
+          const fecha = fechaDesdeClave(recordatorio.fecha)
           return fecha >= lunesEstaSemana && fecha <= domingoEstaSemana
         })
         .sort((a, b) => a.fecha.localeCompare(b.fecha)),
     }
-  }, [familias, etiquetasCalendario])
+  }, [familias, recordatoriosCalendario])
   const cantidadAlertas =
-    alertas.atrasadas.length + alertas.proximas.length + alertas.etiquetas.length
+    alertas.atrasadas.length +
+    alertas.proximas.length +
+    alertas.recordatorios.length
 
   return (
     <div className="relative rounded shrink-0" ref={contenedorRef}>
@@ -128,13 +135,13 @@ export default function SnippetAlertas({
         aria-label={`Alertas: ${cantidadAlertas} pendientes`}
         aria-expanded={abiertas}
         aria-haspopup="dialog"
-        title="Sesiones y etiquetas del calendario"
+        title="Sesiones y recordatorios del calendario"
         onClick={() => setAbiertas((actual) => !actual)}
-        className="relative flex items-center gap-1.5 rounded-md !border-0 !bg-red-900 px-2 py-1.5 text-xs font-semibold !text-white !shadow-none transition hover:!bg-red-600"
+        className="alertas-trigger relative flex items-center gap-1.5 rounded-md !border-0 !bg-red-900 px-2 py-1.5 text-xs font-semibold !text-white !shadow-none transition hover:!bg-red-600"
       >
         <Bell size={16} aria-hidden="true" />
         
-        <span className="min-w-5 rounded-full bg-red-950 px-1.5 py-0.5 text-center text-[10px]">
+        <span className="alertas-trigger-count min-w-5 rounded-full bg-red-950 px-1.5 py-0.5 text-center text-[10px]">
           {cantidadAlertas}
         </span>
       </button>
@@ -142,7 +149,7 @@ export default function SnippetAlertas({
       {abiertas && (
         <div
           role="dialog"
-          aria-label="Alertas de sesiones y calendario"
+          aria-label="Alertas de sesiones y recordatorios"
           className="absolute left-0 top-full z-[60] mt-2 w-72 max-w-[85vw] rounded-lg border border-zinc-700 bg-neutral-900 p-2 text-white shadow-xl"
         >
           {error ? (
@@ -162,7 +169,7 @@ export default function SnippetAlertas({
                   </p>
                   {alertas.atrasadas.map((sesion) => (
                     <AlertaSesion
-                      key={`${sesion.familia.id}-${sesion.fecha.toISOString()}-${sesion.esAPS}-${sesion.esASL}`}
+                      key={obtenerClaveSesion(sesion)}
                       sesion={sesion}
                       atrasada
                       onSeleccionar={() => {
@@ -180,7 +187,7 @@ export default function SnippetAlertas({
                   </p>
                   {alertas.proximas.map((sesion) => (
                     <AlertaSesion
-                      key={`${sesion.familia.id}-${sesion.fecha.toISOString()}-${sesion.esAPS}-${sesion.esASL}`}
+                      key={obtenerClaveSesion(sesion)}
                       sesion={sesion}
                       atrasada={false}
                       onSeleccionar={() => {
@@ -191,22 +198,24 @@ export default function SnippetAlertas({
                   ))}
                 </>
               )}
-              {alertas.etiquetas.length > 0 && (
+              {alertas.recordatorios.length > 0 && (
                 <>
                   <p className="mt-1 border-t border-zinc-800 px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-sky-400">
-                    Etiquetas
+                    Recordatorios
                   </p>
-                  {alertas.etiquetas.map((etiqueta) => (
-                    <AlertaEtiqueta
-                      key={etiqueta.id}
-                      etiqueta={etiqueta}
+                  {alertas.recordatorios.map((recordatorio) => (
+                    <AlertaRecordatorio
+                      key={recordatorio.id}
+                      recordatorio={recordatorio}
                       familiaNombre={
                         familias.find(
-                          (familia) => familia.id === etiqueta.familiaId
+                          (familia) => familia.id === recordatorio.familiaId
                         )?.nombre
                       }
                       onSeleccionar={() => {
-                        onSeleccionarEtiqueta(fechaDesdeClave(etiqueta.fecha))
+                        onSeleccionarRecordatorio(
+                          fechaDesdeClave(recordatorio.fecha)
+                        )
                         setAbiertas(false)
                       }}
                     />
@@ -221,16 +230,16 @@ export default function SnippetAlertas({
   )
 }
 
-function AlertaEtiqueta({
-  etiqueta,
+function AlertaRecordatorio({
+  recordatorio,
   familiaNombre,
   onSeleccionar,
 }: {
-  etiqueta: EtiquetaCalendario
+  recordatorio: RecordatorioCalendario
   familiaNombre?: string
   onSeleccionar: () => void
 }) {
-  const fecha = fechaDesdeClave(etiqueta.fecha)
+  const fecha = fechaDesdeClave(recordatorio.fecha)
 
   return (
     <button
@@ -240,11 +249,11 @@ function AlertaEtiqueta({
     >
       <span className="min-w-0">
         <span className="block truncate text-sky-300">
-          {etiqueta.etiqueta}
+          {recordatorio.titulo}
           {familiaNombre ? ` · ${familiaNombre}` : ''}
         </span>
         <span className="block truncate text-[10px] text-zinc-500">
-          {etiqueta.comentario}
+          {recordatorio.comentario}
         </span>
       </span>
       <span className="shrink-0 text-[10px] text-zinc-500">
@@ -280,7 +289,16 @@ function AlertaSesion({
       }`}
     >
       <span className="min-w-0">
-        <span className="block truncate">{sesion.familia.nombre}</span>
+        <span className="flex min-w-0 items-center gap-1">
+          <span className="min-w-0 flex-1 truncate">
+            {sesion.familia.nombre}
+          </span>
+          {sesion.familia.ninoSano && (
+            <span className="shrink-0 rounded bg-emerald-500/10 px-1 text-[9px] text-emerald-300">
+              Niño sano
+            </span>
+          )}
+        </span>
         <span className={`block text-[10px] ${atrasada ? 'text-red-400' : 'text-zinc-400'}`}>
           {sesion.esAPS &&
             `APS · Sesión ${sesion.numeroSesion} · ${NOMBRE_ETAPA[sesion.etapa]} · Mes ${sesion.numeroMes}`}

@@ -1,24 +1,26 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { CalendarDays, Clock3, Tag } from "lucide-react";
+import { AlertCircle, CalendarDays, Clock3, Tag } from "lucide-react";
 import { leerEtiquetas, type Etiqueta } from "../utils/etiquetas";
 import {
-  leerEtiquetasCalendario,
-  type EtiquetaCalendario,
-} from "../utils/etiquetasCalendario";
+  leerRecordatoriosCalendario,
+  type RecordatorioCalendario,
+} from "../utils/recordatoriosCalendario";
 import { leerFamilias } from "../utils/familias";
 import {
   calcularSesionesRutaRegular,
+  obtenerClaveSesion,
   type SesionProgramada,
 } from "../utils/rutaRegular";
 
 interface VisitasListProps {
   onSeleccionarSesion: (sesion: SesionProgramada) => void;
+  compact?: boolean;
 }
 
 interface DatosVisitas {
   sesiones: SesionProgramada[];
   etiquetas: Etiqueta[];
-  etiquetasCalendario: EtiquetaCalendario[];
+  recordatoriosCalendario: RecordatorioCalendario[];
 }
 
 const NOMBRE_ETAPA: Record<SesionProgramada["etapa"], string> = {
@@ -49,20 +51,21 @@ function fechaFormato(fecha: Date): string {
 
 export default function VisitasList({
   onSeleccionarSesion,
+  compact = false,
 }: VisitasListProps) {
   const [datos, setDatos] = useState<DatosVisitas>({
     sesiones: [],
     etiquetas: [],
-    etiquetasCalendario: [],
+    recordatoriosCalendario: [],
   });
   const [error, setError] = useState("");
 
   const cargarDatos = useCallback(async () => {
     try {
-      const [familias, etiquetas, etiquetasCalendario] = await Promise.all([
+      const [familias, etiquetas, recordatoriosCalendario] = await Promise.all([
         leerFamilias(),
         leerEtiquetas(),
-        leerEtiquetasCalendario(),
+        leerRecordatoriosCalendario(),
       ]);
       const hoy = inicioDelDia(new Date());
       const sesiones = [...calcularSesionesRutaRegular(familias).values()]
@@ -74,7 +77,7 @@ export default function VisitasList({
             a.familia.nombre.localeCompare(b.familia.nombre, "es")
         );
 
-      setDatos({ sesiones, etiquetas, etiquetasCalendario });
+      setDatos({ sesiones, etiquetas, recordatoriosCalendario });
       setError("");
     } catch (cause) {
       setError(`No se pudieron cargar las próximas visitas: ${String(cause)}`);
@@ -84,13 +87,13 @@ export default function VisitasList({
   useEffect(() => {
     void cargarDatos();
     window.addEventListener("familias-actualizadas", cargarDatos);
-    window.addEventListener("etiquetas-calendario-actualizadas", cargarDatos);
+    window.addEventListener("recordatorios-calendario-actualizados", cargarDatos);
     window.addEventListener("etiquetas-actualizadas", cargarDatos);
 
     return () => {
       window.removeEventListener("familias-actualizadas", cargarDatos);
       window.removeEventListener(
-        "etiquetas-calendario-actualizadas",
+        "recordatorios-calendario-actualizados",
         cargarDatos
       );
       window.removeEventListener("etiquetas-actualizadas", cargarDatos);
@@ -119,12 +122,90 @@ export default function VisitasList({
     });
   }
 
-  function comentariosDeSesion(sesion: SesionProgramada): EtiquetaCalendario[] {
+  function recordatoriosDeSesion(
+    sesion: SesionProgramada
+  ): RecordatorioCalendario[] {
     const clave = fechaClave(sesion.fecha);
-    return datos.etiquetasCalendario.filter(
-      (etiqueta) =>
-        etiqueta.fecha === clave &&
-        (!etiqueta.familiaId || etiqueta.familiaId === sesion.familia.id)
+    return datos.recordatoriosCalendario.filter(
+      (recordatorio) =>
+        recordatorio.fecha === clave &&
+        (!recordatorio.familiaId ||
+          recordatorio.familiaId === sesion.familia.id)
+    );
+  }
+
+  if (compact) {
+    return (
+      <section className="visitas-sidebar-scrollbar min-h-0 flex-1 overflow-y-auto bg-neutral-900 text-white">
+        {error && (
+          <p
+            role="alert"
+            aria-label={error}
+            className="sidebar-visit-error mb-3 bg-red-900/40 p-2 text-xs text-red-300"
+          >
+            <AlertCircle
+              className="sidebar-visit-error-icon"
+              size={18}
+              aria-hidden="true"
+            />
+            <span className="sidebar-label">{error}</span>
+          </p>
+        )}
+
+        {!error && datos.sesiones.length === 0 && (
+          <p className="sidebar-visit-empty p-3 text-xs text-zinc-300">
+            <CalendarDays className="sidebar-visit-icon" size={18} aria-hidden="true" />
+            <span className="sidebar-label">No hay visitas futuras pendientes.</span>
+          </p>
+        )}
+
+        <div className="space-y-3">
+          {sesionesPorFecha.map(([clave, sesiones]) => (
+            <section key={clave} aria-label={fechaFormato(sesiones[0].fecha)}>
+              <h4 className="sidebar-label mb-1 px-2 text-xs font-semibold capitalize text-zinc-400">
+                {fechaFormato(sesiones[0].fecha)}
+              </h4>
+              <ul>
+                {sesiones.map((sesion) => {
+                  const detalles = [
+                    sesion.esAPS &&
+                      `Sesión ${sesion.numeroSesion} · ${NOMBRE_ETAPA[sesion.etapa]}`,
+                    sesion.esASL && `Visita ASL · Mes ${sesion.numeroMesASL}`,
+                  ].filter(Boolean);
+
+                  return (
+                    <li
+                      key={obtenerClaveSesion(sesion)}
+                      className="border-b border-zinc-700"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => onSeleccionarSesion(sesion)}
+                        aria-label={`${sesion.familia.nombre} · ${fechaFormato(sesion.fecha)} · ${detalles.join(" · ")}${sesion.familia.ninoSano ? " · Niño sano" : ""}`}
+                        title={`${sesion.familia.nombre} · ${fechaFormato(sesion.fecha)}`}
+                        className="sidebar-visit-option group !flex !w-full !flex-col !items-start !gap-1 !border-0 !bg-transparent !p-2 !text-left !shadow-none"
+                      >
+                        <CalendarDays className="sidebar-visit-icon" size={18} aria-hidden="true" />
+                        <span className="sidebar-label text-sm font-medium text-white group-hover:text-sky-300 group-focus-visible:text-sky-300">
+                          {sesion.familia.nombre}
+                        </span>
+                        {sesion.familia.ninoSano && (
+                          <span className="sidebar-label rounded bg-emerald-500/10 px-1.5 py-0.5 text-[10px] text-emerald-300">
+                            Niño sano
+                          </span>
+                        )}
+                        <span className="sidebar-label text-xs text-zinc-400">
+                          {detalles.join(" · ")}
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          ))}
+        </div>
+      </section>
     );
   }
 
@@ -134,7 +215,7 @@ export default function VisitasList({
         <div className="mb-5 flex items-center gap-3">
           <CalendarDays size={22} aria-hidden="true" />
           <div>
-            <h1 className="text-xl font-semibold">Próximas visitas</h1>
+            <h1 className="text-xl text-left! font-semibold">Próximas visitas</h1>
             <p className="text-sm text-zinc-400">
               Ordenadas por fecha; no se muestran las sesiones realizadas.
             </p>
@@ -163,7 +244,7 @@ export default function VisitasList({
               <div className="divide-y divide-zinc-700 bg-zinc-900">
                 {sesiones.map((sesion) => {
                   const etiquetasFamilia = nombresEtiquetas(sesion.familia);
-                  const comentarios = comentariosDeSesion(sesion);
+                  const recordatorios = recordatoriosDeSesion(sesion);
                   const observaciones = [...(sesion.familia.observaciones ?? [])]
                     .sort(
                       (a, b) =>
@@ -173,7 +254,7 @@ export default function VisitasList({
 
                   return (
                     <article
-                      key={`${sesion.familia.id}-${fechaClave(sesion.fecha)}-${sesion.esAPS}-${sesion.esASL}`}
+                      key={obtenerClaveSesion(sesion)}
                       className="space-y-4 p-4"
                     >
                       {/*Datos de identificación y contacto de la familia. */}
@@ -214,6 +295,12 @@ export default function VisitasList({
                                 : "Sin fecha"}
                             </dd>
                           </div>
+                          <div>
+                            <dt className="inline text-zinc-500">Niño sano: </dt>
+                            <dd className="inline text-zinc-300">
+                                {sesion.familia.ninoSano ? "Sí" : "No"}
+                            </dd>
+                          </div>
                         </dl>
                       </section>
 
@@ -244,9 +331,9 @@ export default function VisitasList({
                         </div>
                       </section>
 
-                      {/* Sección editable: etiquetas de familia y comentarios asociados a la fecha. */}
+                      {/* Sección: etiquetas de familia y recordatorios de la fecha. */}
                       <section
-                        aria-label="Etiquetas y comentarios"
+                        aria-label="Etiquetas de familia y recordatorios"
                         className="min-w-0 space-y-2"
                       >
                         {etiquetasFamilia.length > 0 && (
@@ -266,14 +353,14 @@ export default function VisitasList({
                             ))}
                           </div>
                         )}
-                        {comentarios.length > 0 && (
+                        {recordatorios.length > 0 && (
                           <ul className="space-y-1 text-sm text-zinc-300">
-                            {comentarios.map((comentario) => (
-                              <li key={comentario.id}>
+                            {recordatorios.map((recordatorio) => (
+                              <li key={recordatorio.id}>
                                 <span className="font-medium">
-                                  {comentario.etiqueta}:
+                                  {recordatorio.titulo}:
                                 </span>{" "}
-                                {comentario.comentario}
+                                {recordatorio.comentario}
                               </li>
                             ))}
                           </ul>
@@ -289,10 +376,10 @@ export default function VisitasList({
                           </ul>
                         )}
                         {etiquetasFamilia.length === 0 &&
-                          comentarios.length === 0 &&
+                          recordatorios.length === 0 &&
                           observaciones.length === 0 && (
                             <span className="text-xs text-zinc-500">
-                              Sin etiquetas ni comentarios para esta visita.
+                              Sin etiquetas ni recordatorios para esta visita.
                             </span>
                           )}
                       </section>
