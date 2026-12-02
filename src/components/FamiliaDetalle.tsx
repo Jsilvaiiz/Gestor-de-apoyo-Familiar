@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type FormEvent,
+} from "react";
 import {
   ArrowLeft,
   CalendarDays,
@@ -136,6 +142,10 @@ export default function FamiliaDetalle({
     useState(false);
   const [guardandoAcreditacion, setGuardandoAcreditacion] = useState(false);
   const [errorAcreditacion, setErrorAcreditacion] = useState("");
+  const [borradorInformacion, setBorradorInformacion] =
+    useState<Familia | null>(null);
+  const [guardandoInformacion, setGuardandoInformacion] = useState(false);
+  const [errorInformacion, setErrorInformacion] = useState("");
   const [pestañaVisitas, setPestañaVisitas] = useState<
     "pendientes" | "realizadas"
   >("pendientes");
@@ -299,6 +309,72 @@ export default function FamiliaDetalle({
     }
   }
 
+  function actualizarBorradorInformacion(cambios: Partial<Familia>) {
+    setBorradorInformacion((actual) =>
+      actual ? { ...actual, ...cambios } : actual
+    );
+  }
+
+  async function guardarInformacion(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!familia || !borradorInformacion || guardandoInformacion) return;
+
+    if (!borradorInformacion.nombre.trim()) {
+      setErrorInformacion("El nombre de la familia es obligatorio.");
+      return;
+    }
+    if (!borradorInformacion.representante.trim()) {
+      setErrorInformacion("El representante familiar es obligatorio.");
+      return;
+    }
+    if (
+      borradorInformacion.ninoSano &&
+      !borradorInformacion.ninoSanoAcreditado &&
+      !borradorInformacion.fechaInicioAcreditacionNinoSano
+    ) {
+      setErrorInformacion(
+        "Ingresa la fecha de inicio del período de acreditación de Niño sano."
+      );
+      return;
+    }
+
+    setGuardandoInformacion(true);
+    setErrorInformacion("");
+    try {
+      const familias = await leerFamilias();
+      const actual = familias.find((item) => item.id === familia.id);
+      if (!actual) throw new Error("La familia ya no existe.");
+
+      const familiaActualizada: Familia = {
+        ...actual,
+        nombre: borradorInformacion.nombre.trim(),
+        representante: borradorInformacion.representante.trim(),
+        telefono: borradorInformacion.telefono.trim(),
+        direccion: borradorInformacion.direccion.trim(),
+        fechaInicio: borradorInformacion.fechaInicio || undefined,
+        primerMesASL: borradorInformacion.primerMesASL ?? 5,
+        ninoSano: borradorInformacion.ninoSano,
+        ninoSanoAcreditado:
+          borradorInformacion.ninoSano &&
+          borradorInformacion.ninoSanoAcreditado,
+        fechaInicioAcreditacionNinoSano:
+          borradorInformacion.ninoSano &&
+          !borradorInformacion.ninoSanoAcreditado
+            ? borradorInformacion.fechaInicioAcreditacionNinoSano
+            : undefined,
+      };
+      await editarFamilia(familiaActualizada);
+      setFamilia(familiaActualizada);
+      setBorradorInformacion(null);
+    } catch (cause) {
+      setErrorInformacion(
+        `No se pudo actualizar la información: ${String(cause)}`
+      );
+    } finally {
+      setGuardandoInformacion(false);
+    }
+  }
+
   if (cargando && !familia) {
     return <p className="p-6 text-sm text-zinc-400">Cargando ficha familiar…</p>;
   }
@@ -367,9 +443,23 @@ export default function FamiliaDetalle({
       )}
 
       <section aria-labelledby="datos-familia" className="border-b border-zinc-700 py-6">
-        <h2 id="datos-familia" className="mb-4 border-l-2 border-[var(--accent-button)] pl-3 text-lg font-bold tracking-wide text-white">
-          Información
-        </h2>
+        <div className="mb-4 flex items-center justify-between gap-3">
+          <h2 id="datos-familia" className="border-l-2 border-[var(--accent-button)] pl-3 text-lg font-bold tracking-wide text-white">
+            Información
+          </h2>
+          <button
+            type="button"
+            aria-label="Editar información de la familia"
+            title="Editar información"
+            onClick={() => {
+              setBorradorInformacion({ ...familia });
+              setErrorInformacion("");
+            }}
+            className="inline-flex h-8 w-8 shrink-0 items-center justify-center !border-0 !bg-transparent !p-0 text-zinc-400 !shadow-none transition hover:!bg-zinc-800 hover:text-white focus-visible:!ring-1 focus-visible:!ring-[var(--accent-button)]"
+          >
+            <Pencil size={16} aria-hidden="true" />
+          </button>
+        </div>
         <dl className="grid gap-x-8 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
           <div>
             <dt className="text-xs uppercase tracking-wide text-zinc-500">Representante</dt>
@@ -474,6 +564,229 @@ export default function FamiliaDetalle({
           </div>
         )}
       </section>
+
+      {borradorInformacion && (
+        <div
+          className="fixed inset-0 z-[80] flex items-center justify-center bg-black/70 p-4"
+          onMouseDown={(event) => {
+            if (
+              event.target === event.currentTarget &&
+              !guardandoInformacion
+            ) {
+              setBorradorInformacion(null);
+              setErrorInformacion("");
+            }
+          }}
+        >
+          <form
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="editar-informacion-familiar"
+            onSubmit={(event) => void guardarInformacion(event)}
+            className="max-h-[90vh] w-full max-w-xl space-y-4 overflow-y-auto border border-zinc-700 bg-zinc-900 p-5 text-white shadow-2xl"
+          >
+            <header className="border-b border-zinc-700 pb-3">
+              <h2
+                id="editar-informacion-familiar"
+                className="border-l-2 border-[var(--accent-button)] pl-3 text-lg font-bold"
+              >
+                Editar información familiar
+              </h2>
+              <p className="mt-2 text-xs text-zinc-400">
+                ID familiar: {familia.numeroFamilia}
+              </p>
+            </header>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="block text-sm text-zinc-300">
+                Nombre de la familia
+                <input
+                  required
+                  value={borradorInformacion.nombre}
+                  onChange={(event) =>
+                    actualizarBorradorInformacion({
+                      nombre: event.target.value,
+                    })
+                  }
+                  className="mt-1 block w-full border border-zinc-700 bg-zinc-800 p-2 text-white"
+                />
+              </label>
+              <label className="block text-sm text-zinc-300">
+                Representante familiar
+                <input
+                  required
+                  value={borradorInformacion.representante}
+                  onChange={(event) =>
+                    actualizarBorradorInformacion({
+                      representante: event.target.value,
+                    })
+                  }
+                  className="mt-1 block w-full border border-zinc-700 bg-zinc-800 p-2 text-white"
+                />
+              </label>
+              <label className="block text-sm text-zinc-300">
+                Teléfono
+                <input
+                  type="tel"
+                  value={borradorInformacion.telefono}
+                  onChange={(event) =>
+                    actualizarBorradorInformacion({
+                      telefono: event.target.value,
+                    })
+                  }
+                  className="mt-1 block w-full border border-zinc-700 bg-zinc-800 p-2 text-white"
+                />
+              </label>
+              <label className="block text-sm text-zinc-300">
+                Dirección
+                <input
+                  value={borradorInformacion.direccion}
+                  onChange={(event) =>
+                    actualizarBorradorInformacion({
+                      direccion: event.target.value,
+                    })
+                  }
+                  className="mt-1 block w-full border border-zinc-700 bg-zinc-800 p-2 text-white"
+                />
+              </label>
+              <label className="block text-sm text-zinc-300">
+                Fecha de ingreso
+                <input
+                  type="date"
+                  value={borradorInformacion.fechaInicio ?? ""}
+                  onChange={(event) =>
+                    actualizarBorradorInformacion({
+                      fechaInicio: event.target.value || undefined,
+                    })
+                  }
+                  onClick={(event) => event.currentTarget.showPicker?.()}
+                  style={{ colorScheme: "dark" }}
+                  className="mt-1 block w-full border border-zinc-700 bg-zinc-800 p-2 text-white"
+                />
+              </label>
+              <label className="block text-sm text-zinc-300">
+                Primer mes de visita ASL
+                <select
+                  value={borradorInformacion.primerMesASL ?? 5}
+                  onChange={(event) => {
+                    const valor = event.target.value;
+                    actualizarBorradorInformacion({
+                      primerMesASL:
+                        valor === "4" ? 4 : valor === "6" ? 6 : 5,
+                    });
+                  }}
+                  className="mt-1 block w-full border border-zinc-700 bg-zinc-800 p-2 text-white"
+                >
+                  <option value={4}>Mes 4</option>
+                  <option value={5}>Mes 5 (predeterminado)</option>
+                  <option value={6}>Mes 6</option>
+                </select>
+              </label>
+            </div>
+
+            <section className="space-y-3 border border-zinc-700 p-3">
+              <h3 className="border-l-2 border-[var(--accent-button)] pl-2 text-sm font-semibold">
+                Seguimiento de Niño sano
+              </h3>
+              <label className="flex items-center gap-2 text-sm text-zinc-300">
+                <input
+                  type="checkbox"
+                  checked={borradorInformacion.ninoSano}
+                  onChange={(event) => {
+                    const habilitado = event.target.checked;
+                    setBorradorInformacion((actual) =>
+                      actual
+                        ? {
+                            ...actual,
+                            ninoSano: habilitado,
+                            ninoSanoAcreditado: habilitado
+                              ? actual.ninoSanoAcreditado
+                              : false,
+                            fechaInicioAcreditacionNinoSano: habilitado
+                              ? actual.fechaInicioAcreditacionNinoSano
+                              : undefined,
+                          }
+                        : actual
+                    );
+                  }}
+                  className="h-4 w-4 accent-sky-600"
+                />
+                Niño sano
+              </label>
+              {borradorInformacion.ninoSano && (
+                <div className="space-y-3 border-l-2 border-zinc-700 pl-3">
+                  <label className="flex items-center gap-2 text-sm text-zinc-300">
+                    <input
+                      type="checkbox"
+                      checked={borradorInformacion.ninoSanoAcreditado}
+                      onChange={(event) =>
+                        actualizarBorradorInformacion({
+                          ninoSanoAcreditado: event.target.checked,
+                        })
+                      }
+                      className="h-4 w-4 accent-emerald-600"
+                    />
+                    Acreditación Niño sano lista
+                  </label>
+                  {!borradorInformacion.ninoSanoAcreditado && (
+                    <label className="block text-sm text-zinc-300">
+                      Inicio del período de acreditación
+                      <input
+                        type="date"
+                        value={
+                          borradorInformacion.fechaInicioAcreditacionNinoSano ??
+                          ""
+                        }
+                        onChange={(event) =>
+                          actualizarBorradorInformacion({
+                            fechaInicioAcreditacionNinoSano:
+                              event.target.value || undefined,
+                          })
+                        }
+                        onClick={(event) =>
+                          event.currentTarget.showPicker?.()
+                        }
+                        style={{ colorScheme: "dark" }}
+                        className="mt-1 block w-full border border-zinc-700 bg-zinc-800 p-2 text-white"
+                      />
+                      <span className="mt-1 block text-xs text-zinc-500">
+                        El vencimiento se calcula dos meses después.
+                      </span>
+                    </label>
+                  )}
+                </div>
+              )}
+            </section>
+
+            {errorInformacion && (
+              <p role="alert" className="border-l-2 border-red-500 pl-3 text-sm text-red-300">
+                {errorInformacion}
+              </p>
+            )}
+
+            <div className="flex justify-end gap-2 border-t border-zinc-700 pt-3">
+              <button
+                type="button"
+                disabled={guardandoInformacion}
+                onClick={() => {
+                  setBorradorInformacion(null);
+                  setErrorInformacion("");
+                }}
+                className="border border-zinc-600 px-4 py-2 text-sm text-zinc-200 hover:bg-zinc-800 disabled:opacity-50"
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                disabled={guardandoInformacion}
+                className="border border-[var(--accent-button)] bg-[var(--accent-button)] px-4 py-2 text-sm font-semibold text-white hover:brightness-110 disabled:opacity-50"
+              >
+                {guardandoInformacion ? "Guardando…" : "Guardar cambios"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
 
       <section aria-labelledby="observaciones-familia" className="border-b border-zinc-700 py-6">
         <div className="mb-3 flex items-center justify-between gap-3">

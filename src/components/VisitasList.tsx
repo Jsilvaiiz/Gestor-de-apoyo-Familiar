@@ -5,10 +5,15 @@ import {
   leerRecordatoriosCalendario,
   type RecordatorioCalendario,
 } from "../utils/recordatoriosCalendario";
-import { leerFamilias } from "../utils/familias";
+import {
+  leerFamilias,
+  obtenerEstadoAcreditacionNinoSano,
+} from "../utils/familias";
 import {
   calcularSesionesRutaRegular,
+  calcularAlertaNinoSano,
   obtenerClaveSesion,
+  type NivelAlertaNinoSano,
   type SesionProgramada,
 } from "../utils/rutaRegular";
 
@@ -40,6 +45,21 @@ const COLOR_ETAPA: Record<
   3: { borde: "border-sky-400/50", marca: "bg-sky-400/60" },
   4: { borde: "border-purple-400/50", marca: "bg-purple-400/60" },
 };
+
+const COLOR_URGENCIA_ACREDITACION: Record<NivelAlertaNinoSano, string> = {
+  normal: "text-zinc-300",
+  amarilla: "text-yellow-300",
+  roja: "text-red-400 font-bold",
+  prioridad: "text-red-400 font-bold",
+};
+
+function colorAcreditacion(familia: SesionProgramada["familia"]): string {
+  const estado = obtenerEstadoAcreditacionNinoSano(familia);
+  if (estado === "Realizada") return "text-emerald-300";
+  if (estado === null) return "";
+  const nivel = calcularAlertaNinoSano(familia)?.nivel ?? "normal";
+  return COLOR_URGENCIA_ACREDITACION[nivel];
+}
 
 function fechaClave(fecha: Date): string {
   const año = fecha.getFullYear();
@@ -189,6 +209,10 @@ export default function VisitasList({
               </h4>
               <ul>
                 {sesiones.map((sesion) => {
+                  const estadoAcreditacion = obtenerEstadoAcreditacionNinoSano(
+                    sesion.familia
+                  );
+                  const claseAcreditacion = colorAcreditacion(sesion.familia);
                   const detalles = [
                     sesion.esAPS &&
                       `Sesión ${sesion.numeroSesion} · ${NOMBRE_ETAPA[sesion.etapa]}`,
@@ -217,9 +241,11 @@ export default function VisitasList({
                             {sesion.familia.nombre}
                           </span>
                         </span>
-                        {sesion.familia.ninoSano && (
-                          <span className="sidebar-label text-xs text-emerald-300">
-                            Niño sano
+                        {estadoAcreditacion && (
+                          <span
+                            className={`sidebar-label text-xs ${claseAcreditacion}`}
+                          >
+                            Acreditación Niño sano: {estadoAcreditacion.toLowerCase()}
                           </span>
                         )}
                         <span className="sidebar-label text-xs text-zinc-400">
@@ -273,6 +299,10 @@ export default function VisitasList({
                 {sesiones.map((sesion) => {
                   const etiquetasFamilia = nombresEtiquetas(sesion.familia);
                   const recordatorios = recordatoriosDeSesion(sesion);
+                  const estadoAcreditacion = obtenerEstadoAcreditacionNinoSano(
+                    sesion.familia
+                  );
+                  const claseAcreditacion = colorAcreditacion(sesion.familia);
                   const observaciones = [...(sesion.familia.observaciones ?? [])]
                     .sort(
                       (a, b) =>
@@ -323,19 +353,18 @@ export default function VisitasList({
                                 : "Sin fecha"}
                             </dd>
                           </div>
-                          <div>
-                            <dd
-                              className={
-                                sesion.familia.ninoSano
-                                  ? "text-emerald-300"
-                                  : "text-zinc-500"
-                              }
-                            >
-                              {sesion.familia.ninoSano
-                                ? "Niño sano"
-                                : "Sin Niño sano"}
-                            </dd>
-                          </div>
+                          {estadoAcreditacion && (
+                            <div>
+                              <dt className={`inline ${claseAcreditacion}`}>
+                                Acreditación Niño sano:{" "}
+                              </dt>
+                              <dd
+                                className={`inline ${claseAcreditacion}`}
+                              >
+                                {estadoAcreditacion}
+                              </dd>
+                            </div>
+                          )}
                         </dl>
                       </section>
 

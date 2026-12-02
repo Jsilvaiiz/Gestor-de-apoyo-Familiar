@@ -41,6 +41,17 @@ export interface Familia {
   comentariosVisita?: Record<string, Observacion[]>;
 }
 
+export type EstadoAcreditacionNinoSano =
+  | "Realizada"
+  | "Pendiente";
+
+export function obtenerEstadoAcreditacionNinoSano(
+  familia: Pick<Familia, "ninoSano" | "ninoSanoAcreditado">
+): EstadoAcreditacionNinoSano | null {
+  if (!familia.ninoSano) return null;
+  return familia.ninoSanoAcreditado ? "Realizada" : "Pendiente";
+}
+
 async function escribirFamilias(familias: Familia[]): Promise<void> {
   const directorio = await obtenerDirectorioFamilias();
   await createDir(directorio, { recursive: true });

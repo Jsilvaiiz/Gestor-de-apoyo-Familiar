@@ -21,10 +21,13 @@ import {
   editarFamilia,
   editarObservacionFamilia,
   editarObservacionVisitaFamilia,
+  obtenerEstadoAcreditacionNinoSano,
   type Familia,
 } from '../utils/familias'
 import {
   obtenerClaveSesion,
+  calcularAlertaNinoSano,
+  type NivelAlertaNinoSano,
   type EtapaRutaRegular,
   type SesionProgramada,
 } from '../utils/rutaRegular'
@@ -51,6 +54,31 @@ function toDateKey(date: Date) {
   const month = String(date.getMonth() + 1).padStart(2, '0')
   const day = String(date.getDate()).padStart(2, '0')
   return `${year}-${month}-${day}`
+}
+
+const COLOR_URGENCIA_ACREDITACION: Record<NivelAlertaNinoSano, string> = {
+  normal: 'text-zinc-700',
+  amarilla: 'text-amber-900 font-extrabold',
+  roja: 'text-red-600 font-extrabold',
+  prioridad: 'text-red-700 font-extrabold',
+}
+
+function detallesAcreditacion(familia: Familia) {
+  const estado = obtenerEstadoAcreditacionNinoSano(familia)
+  if (!estado) return null
+
+  if (estado === 'Realizada') {
+    return {
+      texto: 'Acreditación Niño sano: realizada',
+      clase: 'text-green-800 font-bold',
+    }
+  }
+
+  const nivel = calcularAlertaNinoSano(familia)?.nivel ?? 'normal'
+  return {
+    texto: 'Acreditación Niño sano: pendiente',
+    clase: COLOR_URGENCIA_ACREDITACION[nivel],
+  }
 }
 
 interface SnippetSesionProgramadaProps {
@@ -124,7 +152,6 @@ export default function SnippetSesionProgramada({
   const detalleCompacto = sesion.esAPS
     ? [`Sesión ${sesion.numeroSesion}`, `Mes ${sesion.numeroMes}`]
     : ['Visita ASL', `Mes ${sesion.numeroMesASL ?? sesion.numeroMes}`]
-
   return (
     <div
       ref={anclaRef}
@@ -154,7 +181,7 @@ export default function SnippetSesionProgramada({
           textOverflow: 'ellipsis',
           boxShadow: '0 1px 3px rgba(0, 0, 0, 0.2)',
         }}
-        className={`pointer-events-auto flex min-h-0 min-w-0 shrink-0 select-none flex-col items-center justify-center gap-0.5 overflow-hidden text-center font-bold !rounded-none capitalize shadow-sm transition hover:brightness-105 !outline-none focus:!outline-none focus:!ring-0 ${
+        className={`pointer-events-auto relative flex min-h-0 min-w-0 shrink-0 select-none flex-col items-center justify-center gap-0.5 overflow-hidden text-center font-bold !rounded-none capitalize shadow-sm transition hover:brightness-105 !outline-none focus:!outline-none focus:!ring-0 ${
           primeraVisita ? '!border-sky-300' : '!border-zinc-300'
         } ${
           arrastrable
@@ -234,6 +261,7 @@ function SesionPopover({
   const [mostrarSelectorEtiqueta, setMostrarSelectorEtiqueta] = useState(false)
   const [etiquetaSeleccionada, setEtiquetaSeleccionada] = useState('')
   const claveSesion = obtenerClaveSesion(sesion)
+  const acreditacion = detallesAcreditacion(sesion.familia)
   const comentariosVisita = [
     ...(sesion.familia.comentariosVisita?.[claveSesion] ?? []),
   ].sort(
@@ -530,19 +558,6 @@ function SesionPopover({
             {sesion.familia.nombre}
           </a>
         </h3>
-        <span
-          role="img"
-          aria-label={`Niño sano: ${sesion.familia.ninoSano ? 'Sí' : 'No'}`}
-          title={`Niño sano: ${sesion.familia.ninoSano ? 'Sí' : 'No'}`}
-          className={`inline-flex shrink-0 items-center gap-0.5 rounded px-1 text-[11px] font-medium ${
-            sesion.familia.ninoSano
-              ? 'bg-green-700/15 text-green-800'
-              : 'bg-red-700/10 text-red-800'
-          }`}
-        >
-          <UsersRound size={11} aria-hidden="true" />
-          {sesion.familia.ninoSano ? 'Sí' : 'No'}
-        </span>
         {puedeMarcarRealizada && (
           <button
             type="button"
@@ -568,6 +583,16 @@ function SesionPopover({
           </button>
         )}
       </div>
+      {acreditacion && (
+        <p
+          role="status"
+          aria-label={acreditacion.texto}
+          className={`mb-1 flex items-center gap-1 text-[10px] font-semibold ${acreditacion.clase}`}
+        >
+          <UsersRound size={11} aria-hidden="true" />
+          {acreditacion.texto}
+        </p>
+      )}
       <div className="mb-1 flex items-center justify-between gap-1">
         <div className="min-w-0">
           <p className="text-[10px] font-medium">
