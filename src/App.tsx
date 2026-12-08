@@ -13,8 +13,15 @@ import VisitasList from "./components/VisitasList";
 import type { SesionProgramada } from "./utils/rutaRegular";
 
 import { migrarEtiquetasAntiguas } from "./utils/migrarEtiquetas";
+import LoginScreen from "./components/LoginScreen";
+
+const TIEMPOS_BLOQUEO_MINUTOS = [1, 2, 5, 10, 15, 30];
+const CLAVE_TIEMPO_BLOQUEO = "tiempo-bloqueo-inactividad";
 
 function App() {
+  const [usuarioActivo, setUsuarioActivo] = useState<string | null>(null);
+  const [tiempoBloqueoMinutos, setTiempoBloqueoMinutos] = useState(2);
+  const [errorConfiguracion, setErrorConfiguracion] = useState("");
   const [vista, setVista] = useState<Vista>("calendario");
   const [familiaDetalleId, setFamiliaDetalleId] = useState<string | null>(null);
   const [barraLateralAbierta, setBarraLateralAbierta] = useState(false);
@@ -31,6 +38,79 @@ function App() {
     });
   }, []);
 
+  useEffect(() => {
+    try {
+      const guardado = localStorage.getItem(CLAVE_TIEMPO_BLOQUEO);
+      if (guardado === null) return;
+
+      const minutos = Number(guardado);
+      if (!TIEMPOS_BLOQUEO_MINUTOS.includes(minutos)) {
+        setErrorConfiguracion(
+          "El tiempo de bloqueo guardado no es válido. Se usará el valor predeterminado."
+        );
+        return;
+      }
+      setTiempoBloqueoMinutos(minutos);
+    } catch (error) {
+      setErrorConfiguracion(
+        "No se pudo leer el tiempo de bloqueo: " + String(error)
+      );
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!usuarioActivo) return;
+
+    const tiempoLimite = tiempoBloqueoMinutos * 60 * 1000;
+    let ultimaActividad = Date.now();
+    let temporizador: number;
+    const bloquear = () => setUsuarioActivo(null);
+    const programarBloqueo = (demora = tiempoLimite) => {
+      window.clearTimeout(temporizador);
+      temporizador = window.setTimeout(bloquear, demora);
+    };
+    const registrarActividad = () => {
+      const ahora = Date.now();
+      if (ahora - ultimaActividad >= tiempoLimite) {
+        bloquear();
+        return;
+      }
+      ultimaActividad = ahora;
+      programarBloqueo();
+    };
+    const revisarAlVolver = () => {
+      if (document.visibilityState !== "visible") return;
+      const inactivoPor = Date.now() - ultimaActividad;
+      if (inactivoPor >= tiempoLimite) {
+        bloquear();
+      } else {
+        programarBloqueo(tiempoLimite - inactivoPor);
+      }
+    };
+    const eventosActividad = [
+      "pointerdown",
+      "pointermove",
+      "keydown",
+      "touchstart",
+      "wheel",
+      "scroll",
+    ] as const;
+
+    programarBloqueo();
+    eventosActividad.forEach((evento) =>
+      window.addEventListener(evento, registrarActividad, { passive: true })
+    );
+    document.addEventListener("visibilitychange", revisarAlVolver);
+
+    return () => {
+      window.clearTimeout(temporizador);
+      eventosActividad.forEach((evento) =>
+        window.removeEventListener(evento, registrarActividad)
+      );
+      document.removeEventListener("visibilitychange", revisarAlVolver);
+    };
+  }, [usuarioActivo, tiempoBloqueoMinutos]);
+
   // Fecha seleccionada por la usuaria
   const [fechaSeleccionada, setFechaSeleccionada] =
     useState(() => new Date());
@@ -45,6 +125,22 @@ function App() {
       1
     );
   });
+
+  if (!usuarioActivo) {
+    return <LoginScreen onAuthenticated={setUsuarioActivo} />;
+  }
+
+  function cambiarTiempoBloqueo(minutos: number) {
+    try {
+      localStorage.setItem(CLAVE_TIEMPO_BLOQUEO, String(minutos));
+      setTiempoBloqueoMinutos(minutos);
+      setErrorConfiguracion("");
+    } catch (error) {
+      setErrorConfiguracion(
+        "No se pudo guardar el tiempo de bloqueo: " + String(error)
+      );
+    }
+  }
 
   // Regresa a la fecha y al mes actuales
   function volverAHoy() {
@@ -81,6 +177,11 @@ function App() {
 
       {/* Barra de navegación */}
       <Navbar
+        usuarioActivo={usuarioActivo}
+        onCerrarSesion={() => setUsuarioActivo(null)}
+        tiempoBloqueoMinutos={tiempoBloqueoMinutos}
+        onCambiarTiempoBloqueo={cambiarTiempoBloqueo}
+        errorConfiguracion={errorConfiguracion}
         vistaActual={vista}
         barraLateralAbierta={barraLateralAbierta}
         onAbrirBarraLateral={() => setBarraLateralAbierta(true)}

@@ -51,6 +51,27 @@
   -webkit-text-size-adjust: 100%;
 }
 
+.selector-tiempo-bloqueo {
+  border: 0 !important;
+  border-bottom: 1px solid var(--border-subtle) !important;
+  border-radius: 0 !important;
+  padding: 4px 2px !important;
+  background: transparent !important;
+  color: var(--text-primary) !important;
+  box-shadow: none !important;
+}
+
+.selector-tiempo-bloqueo:focus-visible {
+  outline: none;
+  border-bottom-color: var(--focus-ring) !important;
+  box-shadow: 0 1px 0 var(--focus-ring) !important;
+}
+
+.selector-tiempo-bloqueo option {
+  background: var(--surface-primary);
+  color: var(--text-primary);
+}
+
 .visitas-sidebar-scrollbar {
   scrollbar-color: rgba(121, 121, 121, 0.4) transparent;
   scrollbar-width: thin;
