@@ -70,9 +70,13 @@ async function calcularHash(
 
 interface LoginScreenProps {
   onAuthenticated: (nombre: string) => void;
+  errorSesion?: string;
 }
 
-function LoginScreen({ onAuthenticated }: LoginScreenProps) {
+function LoginScreen({
+  onAuthenticated,
+  errorSesion = "",
+}: LoginScreenProps) {
   const [horaActual, setHoraActual] = useState(() => new Date());
   const [portadaAbierta, setPortadaAbierta] = useState(false);
   const [usuarios, setUsuarios] = useState<Usuario[]>([]);
@@ -348,6 +352,11 @@ function LoginScreen({ onAuthenticated }: LoginScreenProps) {
         {error && (
           <p className="login-error" role="alert">
             {error}
+          </p>
+        )}
+        {errorSesion && (
+          <p className="login-error" role="alert">
+            {errorSesion}
           </p>
         )}
       </section>

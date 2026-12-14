@@ -14,12 +14,32 @@ import type { SesionProgramada } from "./utils/rutaRegular";
 
 import { migrarEtiquetasAntiguas } from "./utils/migrarEtiquetas";
 import LoginScreen from "./components/LoginScreen";
+import PlanillaLocalSync from "./components/PlanillaLocalSync";
+import CortinaBloqueo from "./components/CortinaBloqueo";
 
 const TIEMPOS_BLOQUEO_MINUTOS = [1, 2, 5, 10, 15, 30];
 const CLAVE_TIEMPO_BLOQUEO = "tiempo-bloqueo-inactividad";
+const CLAVE_SESION_ACTIVA = "gestor-sesion-activa";
+
+function leerSesionActiva(): { usuario: string | null; error: string } {
+  try {
+    const usuario = sessionStorage.getItem(CLAVE_SESION_ACTIVA)?.trim();
+    return { usuario: usuario || null, error: "" };
+  } catch (error) {
+    return {
+      usuario: null,
+      error: `No se pudo restaurar la sesión: ${String(error)}`,
+    };
+  }
+}
 
 function App() {
-  const [usuarioActivo, setUsuarioActivo] = useState<string | null>(null);
+  const [sesionInicial] = useState(leerSesionActiva);
+  const [usuarioActivo, setUsuarioActivo] = useState<string | null>(
+    sesionInicial.usuario
+  );
+  const [errorSesion, setErrorSesion] = useState(sesionInicial.error);
+  const [cortinaActiva, setCortinaActiva] = useState(false);
   const [tiempoBloqueoMinutos, setTiempoBloqueoMinutos] = useState(2);
   const [errorConfiguracion, setErrorConfiguracion] = useState("");
   const [vista, setVista] = useState<Vista>("calendario");
@@ -59,12 +79,12 @@ function App() {
   }, []);
 
   useEffect(() => {
-    if (!usuarioActivo) return;
+    if (!usuarioActivo || cortinaActiva) return;
 
     const tiempoLimite = tiempoBloqueoMinutos * 60 * 1000;
     let ultimaActividad = Date.now();
     let temporizador: number;
-    const bloquear = () => setUsuarioActivo(null);
+    const bloquear = () => setCortinaActiva(true);
     const programarBloqueo = (demora = tiempoLimite) => {
       window.clearTimeout(temporizador);
       temporizador = window.setTimeout(bloquear, demora);
@@ -109,7 +129,7 @@ function App() {
       );
       document.removeEventListener("visibilitychange", revisarAlVolver);
     };
-  }, [usuarioActivo, tiempoBloqueoMinutos]);
+  }, [usuarioActivo, cortinaActiva, tiempoBloqueoMinutos]);
 
   // Fecha seleccionada por la usuaria
   const [fechaSeleccionada, setFechaSeleccionada] =
@@ -127,7 +147,34 @@ function App() {
   });
 
   if (!usuarioActivo) {
-    return <LoginScreen onAuthenticated={setUsuarioActivo} />;
+    return (
+      <LoginScreen
+        onAuthenticated={iniciarSesion}
+        errorSesion={errorSesion}
+      />
+    );
+  }
+
+  function iniciarSesion(nombre: string) {
+    setUsuarioActivo(nombre);
+    setCortinaActiva(false);
+    try {
+      sessionStorage.setItem(CLAVE_SESION_ACTIVA, nombre);
+      setErrorSesion("");
+    } catch (error) {
+      setErrorSesion(`No se pudo mantener la sesión al recargar: ${String(error)}`);
+    }
+  }
+
+  function cerrarSesion() {
+    setUsuarioActivo(null);
+    setCortinaActiva(false);
+    try {
+      sessionStorage.removeItem(CLAVE_SESION_ACTIVA);
+      setErrorSesion("");
+    } catch (error) {
+      setErrorSesion(`No se pudo cerrar la sesión guardada: ${String(error)}`);
+    }
   }
 
   function cambiarTiempoBloqueo(minutos: number) {
@@ -178,7 +225,7 @@ function App() {
       {/* Barra de navegación */}
       <Navbar
         usuarioActivo={usuarioActivo}
-        onCerrarSesion={() => setUsuarioActivo(null)}
+        onCerrarSesion={cerrarSesion}
         tiempoBloqueoMinutos={tiempoBloqueoMinutos}
         onCambiarTiempoBloqueo={cambiarTiempoBloqueo}
         errorConfiguracion={errorConfiguracion}
@@ -196,7 +243,13 @@ function App() {
         }}
         onSeleccionarFamilia={abrirFichaFamilia}
       />
+      <PlanillaLocalSync />
 
+      {errorSesion && (
+        <p role="alert" className="bg-red-900/40 px-5 py-2 text-sm text-red-300">
+          {errorSesion}
+        </p>
+      )}
       {errorMigracion && (
         <p
           role="alert"
@@ -260,6 +313,9 @@ function App() {
         </main>
       </div>
       <BarraInferior />
+      {cortinaActiva && (
+        <CortinaBloqueo onDesbloquear={() => setCortinaActiva(false)} />
+      )}
     </div>
   );
 }

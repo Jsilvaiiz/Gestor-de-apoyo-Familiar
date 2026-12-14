@@ -31,6 +31,10 @@ import {
   type EtapaRutaRegular,
   type SesionProgramada,
 } from '../utils/rutaRegular'
+import {
+  obtenerClavesFechaPlanillaSesion,
+  type ClavesFechaPlanillaSesion,
+} from '../utils/planillaLocal'
 
 const ETAPA_COLOR: Record<
   EtapaRutaRegular,
@@ -429,6 +433,19 @@ function SesionPopover({
 
   async function cambiarEstadoSesion() {
     setErrorObservacion('')
+    const realizada = !sesion.realizada
+    let clavesPlanilla: ClavesFechaPlanillaSesion = {
+      planillaConectada: false,
+      faltantes: [],
+    }
+    let errorAlBuscarClaves = ''
+
+    try {
+      clavesPlanilla = await obtenerClavesFechaPlanillaSesion(sesion)
+    } catch (error) {
+      errorAlBuscarClaves = String(error)
+    }
+
     try {
       const familiaActualizada = await actualizarEstadoVisitaFamilia(
         sesion.familia.id,
@@ -438,10 +455,30 @@ function SesionPopover({
             ? toDateKey(sesion.fechaOriginalASL)
             : undefined,
         },
-        !sesion.realizada
+        realizada,
+        {
+          fechaRealizacion: realizada ? toDateKey(new Date()) : undefined,
+          claves: {
+            aps: clavesPlanilla.aps,
+            asl: clavesPlanilla.asl,
+          },
+        }
       )
       onFamiliaActualizada(familiaActualizada)
       window.dispatchEvent(new Event('familias-actualizadas'))
+      if (realizada && errorAlBuscarClaves) {
+        setErrorObservacion(
+          `Sesión marcada en la app, pero no se pudo identificar su columna en el piloto: ${errorAlBuscarClaves}`
+        )
+      } else if (realizada && !clavesPlanilla.planillaConectada) {
+        setErrorObservacion(
+          'Sesión marcada en la app. Conecta el piloto para guardar su fecha en Excel.'
+        )
+      } else if (realizada && clavesPlanilla.faltantes.length > 0) {
+        setErrorObservacion(
+          `Sesión marcada en la app, pero el piloto no tiene columna para: ${clavesPlanilla.faltantes.join(', ')}.`
+        )
+      }
     } catch (error) {
       setErrorObservacion(`No se pudo actualizar la sesión: ${String(error)}`)
     }

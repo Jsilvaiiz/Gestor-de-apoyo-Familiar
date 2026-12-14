@@ -22,6 +22,8 @@ export interface SesionReprogramada {
 export interface Familia {
   id: string;
   numeroFamilia: number;
+  idExterno?: string;
+  numeroCohorte?: string;
   nombre: string;
   representante: string;
   telefono: string;
@@ -39,6 +41,7 @@ export interface Familia {
   etiquetas?: string[];
   observaciones?: Observacion[];
   comentariosVisita?: Record<string, Observacion[]>;
+  fechasAcompanamiento?: Record<string, string>;
 }
 
 export type EstadoAcreditacionNinoSano =
@@ -300,6 +303,92 @@ export async function guardarFamilia(
   familias.push({ ...familia, numeroFamilia });
 
   await escribirFamilias(familias);
+}
+
+export async function importarFamiliasPlanilla(
+  importadas: Array<{
+    idExterno: string;
+    nombre: string;
+    representante: string;
+    telefono?: string;
+    direccion?: string;
+    fechaInicio?: string;
+    numeroCohorte?: string;
+    fechasAcompanamiento?: Record<string, string>;
+  }>
+): Promise<{ creadas: number; actualizadas: number }> {
+  const familias = await leerFamilias();
+  let siguienteNumero =
+    familias.reduce(
+      (mayor, familia) => Math.max(mayor, familia.numeroFamilia),
+      0
+    ) + 1;
+  let creadas = 0;
+  let actualizadas = 0;
+
+  for (const importada of importadas) {
+    const idExterno = importada.idExterno.trim();
+    const nombre = importada.nombre.trim();
+    const representante = importada.representante.trim();
+    if (!idExterno || !nombre || !representante) continue;
+
+    let indice = familias.findIndex(
+      (familia) => familia.idExterno === idExterno
+    );
+    if (indice === -1) {
+      indice = familias.findIndex(
+        (familia) =>
+          !familia.idExterno &&
+          familia.nombre.trim().toLocaleLowerCase() ===
+            nombre.toLocaleLowerCase() &&
+          familia.representante.trim().toLocaleLowerCase() ===
+            representante.toLocaleLowerCase()
+      );
+    }
+
+    if (indice === -1) {
+      familias.push({
+        id: crypto.randomUUID(),
+        numeroFamilia: siguienteNumero,
+        idExterno,
+        numeroCohorte: importada.numeroCohorte,
+        nombre,
+        representante,
+        telefono: importada.telefono ?? "",
+        direccion: importada.direccion ?? "",
+        ninoSano: false,
+        ninoSanoAcreditado: false,
+        fechaInicio: importada.fechaInicio,
+        fechasAcompanamiento: importada.fechasAcompanamiento,
+      });
+      siguienteNumero += 1;
+      creadas += 1;
+      continue;
+    }
+
+    const actual = familias[indice];
+    const fusionada: Familia = {
+      ...actual,
+      idExterno,
+      nombre,
+      representante,
+      telefono: importada.telefono ?? actual.telefono,
+      direccion: importada.direccion ?? actual.direccion,
+      fechaInicio: importada.fechaInicio ?? actual.fechaInicio,
+      numeroCohorte: importada.numeroCohorte ?? actual.numeroCohorte,
+      fechasAcompanamiento:
+        importada.fechasAcompanamiento ?? actual.fechasAcompanamiento,
+    };
+    if (JSON.stringify(actual) !== JSON.stringify(fusionada)) {
+      familias[indice] = fusionada;
+      actualizadas += 1;
+    }
+  }
+
+  if (creadas > 0 || actualizadas > 0) {
+    await escribirFamilias(familias);
+  }
+  return { creadas, actualizadas };
 }
 
 
@@ -609,7 +698,11 @@ export async function actualizarEstadoSesionFamilia(
 export async function actualizarEstadoVisitaFamilia(
   familiaId: string,
   fechasOriginales: { aps?: string; asl?: string },
-  realizada: boolean
+  realizada: boolean,
+  fechasPlanilla?: {
+    fechaRealizacion?: string;
+    claves: { aps?: string; asl?: string };
+  }
 ): Promise<Familia> {
   const fechas = [fechasOriginales.aps, fechasOriginales.asl].filter(
     (fecha): fecha is string => fecha !== undefined
@@ -637,6 +730,29 @@ export async function actualizarEstadoVisitaFamilia(
     if (realizada) realizadas.add(fechasOriginales.asl);
     else realizadas.delete(fechasOriginales.asl);
     familiaActualizada.sesionesASLRealizadas = [...realizadas];
+  }
+  if (
+    fechasPlanilla?.fechaRealizacion &&
+    !esFechaValida(fechasPlanilla.fechaRealizacion)
+  ) {
+    throw new Error("La fecha de realización de la sesión no es válida");
+  }
+  const fechasAcompanamiento = {
+    ...(familiaActualizada.fechasAcompanamiento ?? {}),
+  };
+  let fechasAcompanamientoModificadas = false;
+  for (const clave of [fechasPlanilla?.claves.aps, fechasPlanilla?.claves.asl]) {
+    if (!clave) continue;
+    if (realizada && fechasPlanilla?.fechaRealizacion) {
+      fechasAcompanamiento[clave] = fechasPlanilla.fechaRealizacion;
+      fechasAcompanamientoModificadas = true;
+    } else if (!realizada && clave in fechasAcompanamiento) {
+      delete fechasAcompanamiento[clave];
+      fechasAcompanamientoModificadas = true;
+    }
+  }
+  if (fechasAcompanamientoModificadas) {
+    familiaActualizada.fechasAcompanamiento = fechasAcompanamiento;
   }
   familias[indiceFamilia] = familiaActualizada;
   await escribirFamilias(familias);

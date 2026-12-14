@@ -33,7 +33,7 @@
         "removeFile": true,
         "renameFile": true,
         "writeFile": true,
-        "scope": ["$DOCUMENT/*", "$DESKTOP/**/**", "$APPDATA/familias", "$APPDATA/familias/**"],
+        "scope": ["$DOCUMENT/*", "$DESKTOP/**/**", "$DOWNLOAD/**", "$APPDATA/familias", "$APPDATA/familias/**"],
         "exists": true
       }
     },
@@ -58,6 +58,7 @@
     "windows": [
       {
         "fullscreen": false,
+        "maximized": true,
         "resizable": true,
         "title": "gestor-de-programa",
         "width": 1100,

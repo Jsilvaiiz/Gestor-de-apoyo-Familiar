@@ -349,9 +349,12 @@ export default function FamiliaDetalle({
         ...actual,
         nombre: borradorInformacion.nombre.trim(),
         representante: borradorInformacion.representante.trim(),
+        idExterno: borradorInformacion.idExterno?.trim() || undefined,
+        numeroCohorte: borradorInformacion.numeroCohorte?.trim() || undefined,
         telefono: borradorInformacion.telefono.trim(),
         direccion: borradorInformacion.direccion.trim(),
         fechaInicio: borradorInformacion.fechaInicio || undefined,
+        fechasAcompanamiento: borradorInformacion.fechasAcompanamiento,
         primerMesASL: borradorInformacion.primerMesASL ?? 5,
         ninoSano: borradorInformacion.ninoSano,
         ninoSanoAcreditado:
@@ -474,6 +477,14 @@ export default function FamiliaDetalle({
             <dd className="mt-1 text-sm text-zinc-200">{familia.direccion || "Sin información"}</dd>
           </div>
           <div>
+            <dt className="text-xs uppercase tracking-wide text-zinc-500">ID de familia en la planilla</dt>
+            <dd className="mt-1 text-sm text-zinc-200">{familia.idExterno || "Sin vincular"}</dd>
+          </div>
+          <div>
+            <dt className="text-xs uppercase tracking-wide text-zinc-500">N.º de cohorte</dt>
+            <dd className="mt-1 text-sm text-zinc-200">{familia.numeroCohorte || "Sin información"}</dd>
+          </div>
+          <div>
             <dt className="text-xs uppercase tracking-wide text-zinc-500">Niño sano</dt>
             <dd className={familia.ninoSano ? "mt-1 text-sm text-emerald-300" : "mt-1 text-sm text-red-300"}>
               {familia.ninoSano ? "Sí" : "No"}
@@ -500,6 +511,31 @@ export default function FamiliaDetalle({
             </dd>
           </div>
         </dl>
+        {Object.values(familia.fechasAcompanamiento ?? {}).some(Boolean) && (
+          <section className="mt-5 border-t border-zinc-700 pt-4">
+            <h3 className="text-sm font-semibold text-zinc-200">
+              Fechas de sesiones en la planilla {new Date().getFullYear()}
+            </h3>
+            <dl className="mt-3 grid gap-x-6 gap-y-2 sm:grid-cols-2 lg:grid-cols-3">
+              {Object.entries(familia.fechasAcompanamiento ?? {})
+                .filter(([, fecha]) => Boolean(fecha))
+                .sort(([a], [b]) =>
+                  Number(a.replace("columna-", "")) -
+                  Number(b.replace("columna-", ""))
+                )
+                .map(([columna, fecha]) => (
+                  <div key={columna}>
+                    <dt className="text-xs uppercase tracking-wide text-zinc-500">
+                      {columna.split(":").slice(1).join(":")}
+                    </dt>
+                    <dd className="mt-1 text-sm text-zinc-200">
+                      {formatearFechaClave(fecha)}
+                    </dd>
+                  </div>
+                ))}
+            </dl>
+          </section>
+        )}
         {familia.ninoSano && (
           <div
             aria-label="Ticket de seguimiento de acreditación Niño sano"
@@ -650,6 +686,30 @@ export default function FamiliaDetalle({
                 />
               </label>
               <label className="block text-sm text-zinc-300">
+                ID de familia en la planilla
+                <input
+                  value={borradorInformacion.idExterno ?? ""}
+                  onChange={(event) =>
+                    actualizarBorradorInformacion({
+                      idExterno: event.target.value.trim() || undefined,
+                    })
+                  }
+                  className="mt-1 block w-full border border-zinc-700 bg-zinc-800 p-2 text-white"
+                />
+              </label>
+              <label className="block text-sm text-zinc-300">
+                N.º de cohorte
+                <input
+                  value={borradorInformacion.numeroCohorte ?? ""}
+                  onChange={(event) =>
+                    actualizarBorradorInformacion({
+                      numeroCohorte: event.target.value || undefined,
+                    })
+                  }
+                  className="mt-1 block w-full border border-zinc-700 bg-zinc-800 p-2 text-white"
+                />
+              </label>
+              <label className="block text-sm text-zinc-300">
                 Fecha de ingreso
                 <input
                   type="date"
@@ -683,6 +743,48 @@ export default function FamiliaDetalle({
                 </select>
               </label>
             </div>
+
+            {Object.entries(borradorInformacion.fechasAcompanamiento ?? {})
+              .sort(([a], [b]) =>
+                Number(a.match(/^columna-(\d+)/)?.[1] ?? 0) -
+                Number(b.match(/^columna-(\d+)/)?.[1] ?? 0)
+              ).length > 0 && (
+              <section className="space-y-3 border border-zinc-700 p-3">
+                <h3 className="border-l-2 border-[var(--accent-button)] pl-2 text-sm font-semibold">
+                  Fechas de sesiones en la planilla
+                </h3>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {Object.entries(borradorInformacion.fechasAcompanamiento ?? {})
+                    .sort(([a], [b]) =>
+                      Number(a.match(/^columna-(\d+)/)?.[1] ?? 0) -
+                      Number(b.match(/^columna-(\d+)/)?.[1] ?? 0)
+                    )
+                    .map(([clave, fecha]) => (
+                      <label key={clave} className="block text-sm text-zinc-300">
+                        {clave.split(":").slice(1).join(":")}
+                        <input
+                          type="date"
+                          value={fecha}
+                          onChange={(event) => {
+                            const fechas = {
+                              ...borradorInformacion.fechasAcompanamiento,
+                            };
+                            if (event.target.value) {
+                              fechas[clave] = event.target.value;
+                            } else {
+                              delete fechas[clave];
+                            }
+                            actualizarBorradorInformacion({
+                              fechasAcompanamiento: fechas,
+                            });
+                          }}
+                          className="mt-1 block w-full border border-zinc-700 bg-zinc-800 p-2 text-white"
+                        />
+                      </label>
+                    ))}
+                </div>
+              </section>
+            )}
 
             <section className="space-y-3 border border-zinc-700 p-3">
               <h3 className="border-l-2 border-[var(--accent-button)] pl-2 text-sm font-semibold">

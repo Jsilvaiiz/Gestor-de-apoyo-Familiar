@@ -2,13 +2,25 @@
 import { useEffect, useRef, useState } from "react";
 import {
   CalendarDays,
+  FileSpreadsheet,
   Menu,
+  RefreshCw,
   Settings,
+  TriangleAlert,
 } from "lucide-react";
 import SnippetAlertas from "./SnippetAlertas";
 import SnippetAlertasNinoSano from "./SnippetAlertasNinoSano";
 import type { Vista } from "./BarraLateral";
 import type { SesionProgramada } from "../utils/rutaRegular";
+import {
+  conectarPlanillaLocal,
+  escucharEstadoPlanillaLocal,
+  obtenerRutaPlanillaLocal,
+  revisarCambiosPlanillaLocal,
+  resolverConflictoPlanilla,
+  sincronizarPlanillaDesdeApp,
+  type ActualizacionPlanillaLocal,
+} from "../utils/planillaLocal";
 
 interface NavbarProps {
   usuarioActivo: string;
@@ -44,8 +56,20 @@ export function Navbar({
   onSeleccionarFamilia,
 }: NavbarProps) {
   const [configuracionAbierta, setConfiguracionAbierta] = useState(false);
+  const [rutaPlanilla, setRutaPlanilla] = useState(obtenerRutaPlanillaLocal);
+  const [estadoPlanilla, setEstadoPlanilla] =
+    useState<ActualizacionPlanillaLocal>({
+      estado: rutaPlanilla ? "sincronizado" : "sin-conectar",
+      mensaje: rutaPlanilla
+        ? "Planilla local conectada."
+        : "No hay una planilla local conectada.",
+    });
   const configuracionRef = useRef<HTMLDivElement>(null);
   const configuracionBotonRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    return escucharEstadoPlanillaLocal(setEstadoPlanilla);
+  }, []);
 
   useEffect(() => {
     if (!configuracionAbierta) return;
@@ -72,6 +96,45 @@ export function Navbar({
       document.removeEventListener("keydown", cerrarConEscape);
     };
   }, [configuracionAbierta]);
+
+  async function seleccionarPlanillaLocal() {
+    try {
+      const resultado = await conectarPlanillaLocal();
+      if (resultado) setRutaPlanilla(resultado.ruta);
+    } catch (error) {
+      setEstadoPlanilla({
+        estado: "error",
+        mensaje: `No se pudo conectar la planilla: ${String(error)}`,
+      });
+    }
+  }
+
+  async function sincronizarAhora() {
+    try {
+      await revisarPlanilla();
+      await sincronizarPlanillaDesdeApp();
+    } catch (error) {
+      setEstadoPlanilla({
+        estado: "error",
+        mensaje: `No se pudo sincronizar: ${String(error)}`,
+      });
+    }
+  }
+
+  async function revisarPlanilla() {
+    await revisarCambiosPlanillaLocal();
+  }
+
+  async function resolverConflicto(version: "app" | "excel") {
+    try {
+      await resolverConflictoPlanilla(version);
+    } catch (error) {
+      setEstadoPlanilla({
+        estado: "error",
+        mensaje: `No se pudo resolver el conflicto: ${String(error)}`,
+      });
+    }
+  }
 
   const formatoFecha = (fecha: Date) => {
     const dia = fecha.getDate();
@@ -156,6 +219,21 @@ export function Navbar({
         >
           <CalendarDays size={18} aria-hidden="true" />
         </button>
+        {rutaPlanilla && (
+          <span
+            title={estadoPlanilla.mensaje}
+            aria-label={estadoPlanilla.mensaje}
+            className="inline-flex items-center text-zinc-300"
+          >
+            {estadoPlanilla.estado === "conflicto" ? (
+              <TriangleAlert size={17} aria-hidden="true" />
+            ) : estadoPlanilla.estado === "sincronizando" ? (
+              <RefreshCw size={17} className="animate-spin" aria-hidden="true" />
+            ) : (
+              <FileSpreadsheet size={17} aria-hidden="true" />
+            )}
+          </span>
+        )}
         <div className="relative" ref={configuracionRef}>
           <button
             ref={configuracionBotonRef}
@@ -173,7 +251,7 @@ export function Navbar({
             <div
               role="dialog"
               aria-label="Configuración de usuario"
-              className="absolute right-0 top-full z-50 mt-2 w-64 rounded-lg border border-zinc-700 bg-neutral-900 p-4 text-left shadow-xl"
+              className="absolute right-0 top-full z-50 mt-2 w-80 rounded-lg border border-zinc-700 bg-neutral-900 p-4 text-left shadow-xl"
             >
               <h2 className="text-sm font-semibold text-white">
                 Configuración de usuario
@@ -209,6 +287,62 @@ export function Navbar({
                 <option value={15}>15 minutos</option>
                 <option value={30}>30 minutos</option>
               </select>
+              <div className="my-3 border-t border-zinc-700" />
+              <h2 className="mb-2 text-sm font-semibold text-white">
+                Planilla local
+              </h2>
+              {rutaPlanilla && (
+                <p className="mb-2 break-all text-xs text-zinc-400">
+                  {rutaPlanilla}
+                </p>
+              )}
+              <p
+                role={estadoPlanilla.estado === "error" ? "alert" : "status"}
+                className={`mb-2 text-xs ${
+                  estadoPlanilla.estado === "error" ||
+                  estadoPlanilla.estado === "conflicto"
+                    ? "text-amber-300"
+                    : "text-zinc-400"
+                }`}
+              >
+                {estadoPlanilla.mensaje}
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => void seleccionarPlanillaLocal()}
+                  className="!border-0 !bg-transparent !px-1 !py-1 !text-left !shadow-none text-xs text-sky-300 hover:text-white"
+                >
+                  {rutaPlanilla ? "Cambiar archivo" : "Conectar Excel local"}
+                </button>
+                {rutaPlanilla && (
+                  <button
+                    type="button"
+                    onClick={() => void sincronizarAhora()}
+                    className="!border-0 !bg-transparent !px-1 !py-1 !text-left !shadow-none text-xs text-sky-300 hover:text-white"
+                  >
+                    Sincronizar ahora
+                  </button>
+                )}
+              </div>
+              {estadoPlanilla.estado === "conflicto" && (
+                <div className="mt-2 flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void resolverConflicto("app")}
+                    className="!border-0 !bg-transparent !px-1 !py-1 !text-left !shadow-none text-xs text-sky-300 hover:text-white"
+                  >
+                    Conservar app
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void resolverConflicto("excel")}
+                    className="!border-0 !bg-transparent !px-1 !py-1 !text-left !shadow-none text-xs text-sky-300 hover:text-white"
+                  >
+                    Conservar Excel
+                  </button>
+                </div>
+              )}
               {errorConfiguracion && (
                 <p role="alert" className="mt-2 text-xs text-red-300">
                   {errorConfiguracion}

@@ -5,6 +5,8 @@ import { guardarFamilia } from "../utils/familias";
 export default function FamiliaForm() {
   const [nombre, setNombre] = useState("");
   const [representante, setRepresentante] = useState("");
+  const [idExterno, setIdExterno] = useState("");
+  const [numeroCohorte, setNumeroCohorte] = useState("");
   const [telefono, setTelefono] = useState("");
   const [direccion, setDireccion] = useState("");
   const [mensaje, setMensaje] = useState("");
@@ -23,6 +25,8 @@ export default function FamiliaForm() {
     try {
         await guardarFamilia({
         id: crypto.randomUUID(),
+        idExterno: idExterno.trim() || undefined,
+        numeroCohorte: numeroCohorte.trim() || undefined,
         nombre,
         representante,
         telefono,
@@ -42,6 +46,8 @@ export default function FamiliaForm() {
 
         setNombre("");
         setRepresentante("");
+        setIdExterno("");
+        setNumeroCohorte("");
         setTelefono("");
         setDireccion("");
         setNinoSano(false);
@@ -93,6 +99,22 @@ export default function FamiliaForm() {
                 value={representante}
                 onChange={(e) => setRepresentante(e.target.value)}
                 required
+              />
+            </label>
+            <label className="space-y-1 text-sm text-zinc-300">
+              ID de familia en la planilla
+              <input
+                className="block w-full border border-zinc-700 bg-zinc-800 p-2 text-white"
+                value={idExterno}
+                onChange={(e) => setIdExterno(e.target.value)}
+              />
+            </label>
+            <label className="space-y-1 text-sm text-zinc-300">
+              N.º de cohorte
+              <input
+                className="block w-full border border-zinc-700 bg-zinc-800 p-2 text-white"
+                value={numeroCohorte}
+                onChange={(e) => setNumeroCohorte(e.target.value)}
               />
             </label>
             <label className="space-y-1 text-sm text-zinc-300">
