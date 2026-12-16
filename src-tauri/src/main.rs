@@ -1,6 +1,8 @@
 // Prevents additional console window on Windows in release, DO NOT REMOVE!!
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod google;
+
 // Learn more about Tauri commands at https://tauri.app/v1/guides/features/command
 #[tauri::command]
 fn greet(name: &str) -> String {
@@ -213,10 +215,20 @@ mod tests {
 
 fn main() {
     tauri::Builder::default()
+        .manage(google::GoogleState::default())
         .invoke_handler(tauri::generate_handler![
             greet,
             cifrar_datos,
-            descifrar_datos
+            descifrar_datos,
+            google::connect_google,
+            google::get_google_connection_status,
+            google::disconnect_google,
+            google::set_spreadsheet_url,
+            google::get_spreadsheet,
+            google::clear_spreadsheet,
+            google::google_sheets_read,
+            google::google_sheets_write,
+            google::google_sheets_append
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

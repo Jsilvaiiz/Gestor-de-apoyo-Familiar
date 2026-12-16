@@ -1,8 +1,13 @@
-import { open } from "@tauri-apps/api/dialog";
-import { readBinaryFile, writeBinaryFile } from "@tauri-apps/api/fs";
-import { importarFamiliasPlanilla, leerFamilias } from "./familias";
-import type { Familia } from "./familias";
-import { SESIONES_POR_ETAPA, type SesionProgramada } from "./rutaRegular";
+import {open} from "@tauri-apps/api/dialog";
+import {readBinaryFile, writeBinaryFile} from "@tauri-apps/api/fs";
+import {importarFamiliasPlanilla, leerFamilias} from "./familias";
+import type {Familia} from "./familias";
+import {
+  calcularSesionesRutaRegular,
+  SESIONES_POR_ETAPA,
+  toDateKey,
+  type SesionProgramada,
+} from "./rutaRegular";
 
 const CLAVE_RUTA = "planilla-familias-local-ruta";
 const CLAVE_HUELLA = "planilla-familias-local-huella";
@@ -14,6 +19,7 @@ export type EstadoPlanillaLocal =
   | "sin-conectar"
   | "sincronizando"
   | "sincronizado"
+  | "pendiente"
   | "conflicto"
   | "error";
 
@@ -29,6 +35,12 @@ export interface ClavesFechaPlanillaSesion {
   faltantes: string[];
 }
 
+export interface ColumnaFechaPlanillaSesion {
+  columna: number;
+  encabezado: string;
+  mes?: number;
+}
+
 interface FamiliaImportada {
   idExterno: string;
   nombre: string;
@@ -42,19 +54,16 @@ interface FamiliaImportada {
 
 type ValorCelda = string | number | Date | null;
 
-function emitirEstado(
-  estado: EstadoPlanillaLocal,
-  mensaje: string
-): void {
+function emitirEstado(estado: EstadoPlanillaLocal, mensaje: string): void {
   window.dispatchEvent(
     new CustomEvent<ActualizacionPlanillaLocal>(EVENTO_ESTADO, {
-      detail: { estado, mensaje },
-    })
+      detail: {estado, mensaje},
+    }),
   );
 }
 
 export function escucharEstadoPlanillaLocal(
-  callback: (estado: ActualizacionPlanillaLocal) => void
+  callback: (estado: ActualizacionPlanillaLocal) => void,
 ): () => void {
   const listener = (event: Event) => {
     callback((event as CustomEvent<ActualizacionPlanillaLocal>).detail);
@@ -111,17 +120,17 @@ function fechaCelda(valor: unknown): string | undefined {
 
 function buscarColumna(
   encabezados: Map<string, number>,
-  nombre: string
+  nombre: string,
 ): number | undefined {
   return encabezados.get(normalizarEncabezado(nombre));
 }
 
 function mapaEncabezados(
   hoja: InstanceType<typeof import("exceljs").Workbook>["worksheets"][number],
-  fila: number
+  fila: number,
 ): Map<string, number> {
   const encabezados = new Map<string, number>();
-  hoja.getRow(fila).eachCell({ includeEmpty: false }, (celda, columna) => {
+  hoja.getRow(fila).eachCell({includeEmpty: false}, (celda, columna) => {
     const nombre = normalizarEncabezado(celda.value);
     if (nombre && !encabezados.has(nombre)) encabezados.set(nombre, columna);
   });
@@ -132,7 +141,7 @@ function valorEn(
   hoja: InstanceType<typeof import("exceljs").Workbook>["worksheets"][number],
   fila: number,
   encabezados: Map<string, number>,
-  nombre: string
+  nombre: string,
 ): unknown {
   const columna = buscarColumna(encabezados, nombre);
   return columna ? hoja.getRow(fila).getCell(columna).value : undefined;
@@ -140,7 +149,7 @@ function valorEn(
 
 function fusionarImportacion(
   destino: Map<string, FamiliaImportada>,
-  familia: FamiliaImportada
+  familia: FamiliaImportada,
 ): void {
   const existente = destino.get(familia.idExterno);
   if (!existente) {
@@ -171,14 +180,14 @@ function fusionarImportacion(
 
 function importarHojaEjes(
   hoja: InstanceType<typeof import("exceljs").Workbook>["worksheets"][number],
-  familias: Map<string, FamiliaImportada>
+  familias: Map<string, FamiliaImportada>,
 ): void {
   const encabezados = mapaEncabezados(hoja, 1);
   const idColumna = buscarColumna(encabezados, "Id Familia");
   const nombreColumna = buscarColumna(encabezados, "Nombre Familia");
   const representanteColumna = buscarColumna(
     encabezados,
-    "Representante de Familia"
+    "Representante de Familia",
   );
   if (!idColumna || !nombreColumna || !representanteColumna) {
     throw new Error("La hoja EJES no contiene sus columnas de identificación.");
@@ -186,15 +195,13 @@ function importarHojaEjes(
 
   for (let fila = 2; fila <= hoja.rowCount; fila += 1) {
     const idExterno = textoCelda(hoja.getRow(fila).getCell(idColumna).value);
-    const nombre = textoCelda(
-      hoja.getRow(fila).getCell(nombreColumna).value
-    );
+    const nombre = textoCelda(hoja.getRow(fila).getCell(nombreColumna).value);
     const representante = textoCelda(
-      hoja.getRow(fila).getCell(representanteColumna).value
+      hoja.getRow(fila).getCell(representanteColumna).value,
     );
     if (!idExterno || !nombre || !representante) continue;
     const fechaInicio = fechaCelda(
-      valorEn(hoja, fila, encabezados, "Fecha eje")
+      valorEn(hoja, fila, encabezados, "Fecha eje"),
     );
     if (!fechaInicio?.startsWith(`${new Date().getFullYear()}-`)) continue;
 
@@ -213,117 +220,87 @@ function importarHojaEjes(
 
 function importarHojaAnual(
   hoja: InstanceType<typeof import("exceljs").Workbook>["worksheets"][number],
-  familias: Map<string, FamiliaImportada>
+  familias: Map<string, FamiliaImportada>,
 ): void {
   const encabezados = mapaEncabezados(hoja, FILA_ENCABEZADO_ANUAL);
   const idColumna = buscarColumna(encabezados, "Id Familia");
   const nombreColumna = buscarColumna(encabezados, "Nombre Familia");
   const representanteColumna = buscarColumna(
     encabezados,
-    "Representante de Familia"
+    "Representante de Familia",
   );
   if (!idColumna || !nombreColumna || !representanteColumna) {
-    throw new Error("La hoja anual no contiene sus columnas de identificación.");
+    throw new Error(
+      "La hoja anual no contiene sus columnas de identificación.",
+    );
   }
 
-  for (
-    let fila = FILA_ENCABEZADO_ANUAL + 1;
-    fila <= hoja.rowCount;
-    fila += 1
-  ) {
+  for (let fila = FILA_ENCABEZADO_ANUAL + 1; fila <= hoja.rowCount; fila += 1) {
     const idExterno = textoCelda(hoja.getRow(fila).getCell(idColumna).value);
-    const nombre = textoCelda(
-      hoja.getRow(fila).getCell(nombreColumna).value
-    );
+    const nombre = textoCelda(hoja.getRow(fila).getCell(nombreColumna).value);
     const representante = textoCelda(
-      hoja.getRow(fila).getCell(representanteColumna).value
+      hoja.getRow(fila).getCell(representanteColumna).value,
     );
     if (!idExterno || !nombre || !representante) continue;
 
     const fechasAcompanamiento: Record<string, string> = {};
     hoja
       .getRow(FILA_ENCABEZADO_ANUAL)
-      .eachCell({ includeEmpty: false }, (celda, columna) => {
+      .eachCell({includeEmpty: false}, (celda, columna) => {
         const encabezado = textoCelda(celda.value).trim();
         if (!/^S\d+/i.test(encabezado)) return;
         const fecha = fechaCelda(hoja.getRow(fila).getCell(columna).value);
-        fechasAcompanamiento[`columna-${columna}:${encabezado}`] =
-          fecha ?? "";
+        fechasAcompanamiento[`columna-${columna}:${encabezado}`] = fecha ?? "";
       });
 
     fusionarImportacion(familias, {
       idExterno,
       nombre,
       representante,
-      numeroCohorte: textoCelda(
-        valorEn(hoja, fila, encabezados, "N° Cohorte")
-      ),
+      numeroCohorte: textoCelda(valorEn(hoja, fila, encabezados, "N° Cohorte")),
       fechasAcompanamiento,
     });
   }
 }
 
 async function cargarLibro(ruta: string) {
-  const { default: ExcelJS } = await import("exceljs");
+  const {default: ExcelJS} = await import("exceljs");
   const libro = new ExcelJS.Workbook();
   const contenido = await readBinaryFile(ruta);
   await libro.xlsx.load(Uint8Array.from(contenido).buffer);
   const hojaAnual = libro.getWorksheet(
-    `En Acompañamiento ${new Date().getFullYear()}`
+    `En Acompañamiento ${new Date().getFullYear()}`,
   );
   const hojaEjes = libro.getWorksheet(HOJA_EJES);
   if (!hojaAnual || !hojaEjes) {
     throw new Error(
-      `El libro debe incluir “En Acompañamiento ${new Date().getFullYear()}” y “${HOJA_EJES}”.`
+      `El libro debe incluir “En Acompañamiento ${new Date().getFullYear()}” y “${HOJA_EJES}”.`,
     );
   }
-  return { libro, hojaAnual, hojaEjes };
+  return {libro, hojaAnual, hojaEjes};
 }
 
-function numeroMesEncabezado(valor: unknown): number | undefined {
-  const coincidencia = textoCelda(valor).match(/\bmes\s*(\d+)\b/i);
+export function numeroMesEncabezado(valor: unknown): number | undefined {
+  const coincidencia = textoCelda(valor)
+    .trim()
+    .match(/^(?:mes\s*)?(\d+)$/i);
   return coincidencia ? Number(coincidencia[1]) : undefined;
 }
 
-export async function obtenerClavesFechaPlanillaSesion(
-  sesion: SesionProgramada
-): Promise<ClavesFechaPlanillaSesion> {
-  const ruta = obtenerRutaPlanillaLocal();
-  if (!ruta) {
-    return { planillaConectada: false, faltantes: [] };
-  }
-
-  const { hojaAnual } = await cargarLibro(ruta);
-  const columnas: Array<{
-    columna: number;
-    encabezado: string;
-    mes?: number;
-  }> = [];
-  hojaAnual.getRow(FILA_ENCABEZADO_ANUAL).eachCell(
-    { includeEmpty: false },
-    (celda, columna) => {
-      const encabezado = textoCelda(celda.value).trim();
-      if (!/^S\d+/i.test(encabezado)) return;
-      columnas.push({
-        columna,
-        encabezado,
-        mes: numeroMesEncabezado(hojaAnual.getRow(2).getCell(columna).value),
-      });
-    }
-  );
-
+export function resolverClavesFechaPlanillaSesion(
+  sesion: SesionProgramada,
+  columnas: ColumnaFechaPlanillaSesion[],
+): Omit<ClavesFechaPlanillaSesion, "planillaConectada"> {
   const buscarClave = (
     encabezadoEsperado: string,
-    mesEsperado: number
+    mesEsperado: number,
   ): string | undefined => {
     const candidatas = columnas.filter(
       (columna) =>
         normalizarEncabezado(columna.encabezado) ===
-        normalizarEncabezado(encabezadoEsperado)
+        normalizarEncabezado(encabezadoEsperado),
     );
-    const porMes = candidatas.filter(
-      (columna) => columna.mes === mesEsperado
-    );
+    const porMes = candidatas.filter((columna) => columna.mes === mesEsperado);
     const encontrada =
       porMes.length === 1
         ? porMes[0]
@@ -335,8 +312,7 @@ export async function obtenerClavesFechaPlanillaSesion(
       : undefined;
   };
 
-  const resultado: ClavesFechaPlanillaSesion = {
-    planillaConectada: true,
+  const resultado: Omit<ClavesFechaPlanillaSesion, "planillaConectada"> = {
     faltantes: [],
   };
 
@@ -358,23 +334,15 @@ export async function obtenerClavesFechaPlanillaSesion(
   }
 
   if (sesion.esASL) {
-    const mesesASL = [
-      sesion.familia.primerMesASL ?? 5,
-      8,
-      13,
-      19,
-      24,
-    ];
+    const mesesASL = [sesion.familia.primerMesASL ?? 5, 8, 13, 19, 24];
     const codigosASL = ["S1 ASL", "S2 ASL", "S3 ASL", "S4 ASL", "S9 ASL"];
     const mesASL = sesion.numeroMesASL ?? sesion.numeroMes;
     const indiceASL = mesesASL.indexOf(mesASL);
     const codigo = indiceASL >= 0 ? codigosASL[indiceASL] : undefined;
-    resultado.asl = codigo
-      ? buscarClave(codigo, mesASL)
-      : undefined;
+    resultado.asl = codigo ? buscarClave(codigo, mesASL) : undefined;
     if (!resultado.asl) {
       resultado.faltantes.push(
-        `ASL del mes ${mesASL}${codigo ? ` (${codigo})` : ""}`
+        `ASL del mes ${mesASL}${codigo ? ` (${codigo})` : ""}`,
       );
     }
   }
@@ -382,39 +350,106 @@ export async function obtenerClavesFechaPlanillaSesion(
   return resultado;
 }
 
-async function huellaArchivo(ruta: string): Promise<string> {
-  const { hojaAnual, hojaEjes } = await cargarLibro(ruta);
-  const cabecerasAnuales = mapaEncabezados(
-    hojaAnual,
-    FILA_ENCABEZADO_ANUAL
+function columnasFechaPlanilla(
+  hoja: InstanceType<typeof import("exceljs").Workbook>["worksheets"][number],
+): ColumnaFechaPlanillaSesion[] {
+  const columnas: ColumnaFechaPlanillaSesion[] = [];
+  let mesActual: number | undefined;
+  const filaMeses = hoja.getRow(2);
+  const filaEncabezados = hoja.getRow(FILA_ENCABEZADO_ANUAL);
+  const ultimaColumna = Math.max(
+    filaMeses.cellCount,
+    filaEncabezados.cellCount,
   );
+  for (let columna = 1; columna <= ultimaColumna; columna += 1) {
+    mesActual =
+      numeroMesEncabezado(filaMeses.getCell(columna).value) ?? mesActual;
+    const encabezado = textoCelda(
+      filaEncabezados.getCell(columna).value,
+    ).trim();
+    if (!/^S\d+/i.test(encabezado)) continue;
+    columnas.push({columna, encabezado, mes: mesActual});
+  }
+  return columnas;
+}
+
+function fechasReprogramadasPorColumna(
+  familia: Familia,
+  columnas: ColumnaFechaPlanillaSesion[],
+): Map<string, string> {
+  const fechas = new Map<string, string>();
+  const sesiones = calcularSesionesRutaRegular([familia]).get(familia.id) ?? [];
+  for (const sesion of sesiones) {
+    const fechaNueva = toDateKey(sesion.fecha);
+    const claves = resolverClavesFechaPlanillaSesion(sesion, columnas);
+    if (
+      sesion.esAPS &&
+      fechaNueva !== toDateKey(sesion.fechaOriginal) &&
+      claves.aps
+    ) {
+      fechas.set(claves.aps, fechaNueva);
+    }
+    if (
+      sesion.esASL &&
+      sesion.fechaOriginalASL &&
+      fechaNueva !== toDateKey(sesion.fechaOriginalASL) &&
+      claves.asl
+    ) {
+      fechas.set(claves.asl, fechaNueva);
+    }
+  }
+  return fechas;
+}
+
+export async function obtenerClavesFechaPlanillaSesion(
+  sesion: SesionProgramada,
+): Promise<ClavesFechaPlanillaSesion> {
+  const ruta = obtenerRutaPlanillaLocal();
+  if (!ruta) {
+    return {planillaConectada: false, faltantes: []};
+  }
+
+  const {hojaAnual} = await cargarLibro(ruta);
+  return {
+    planillaConectada: true,
+    ...resolverClavesFechaPlanillaSesion(
+      sesion,
+      columnasFechaPlanilla(hojaAnual),
+    ),
+  };
+}
+
+async function huellaLibro(
+  hojaAnual: InstanceType<
+    typeof import("exceljs").Workbook
+  >["worksheets"][number],
+  hojaEjes: InstanceType<
+    typeof import("exceljs").Workbook
+  >["worksheets"][number],
+): Promise<string> {
+  const cabecerasAnuales = mapaEncabezados(hojaAnual, FILA_ENCABEZADO_ANUAL);
   const idAnual = buscarColumna(cabecerasAnuales, "Id Familia");
   const nombreAnual = buscarColumna(cabecerasAnuales, "Nombre Familia");
   const representanteAnual = buscarColumna(
     cabecerasAnuales,
-    "Representante de Familia"
+    "Representante de Familia",
   );
   const cohorteAnual = buscarColumna(cabecerasAnuales, "N° Cohorte");
   const columnasSesiones: number[] = [];
   hojaAnual
     .getRow(FILA_ENCABEZADO_ANUAL)
-    .eachCell({ includeEmpty: false }, (celda, columna) => {
+    .eachCell({includeEmpty: false}, (celda, columna) => {
       if (/^S\d+/i.test(textoCelda(celda.value).trim())) {
         columnasSesiones.push(columna);
       }
     });
   const anual = Array.from(
     {
-      length: Math.max(
-        0,
-        hojaAnual.rowCount - FILA_ENCABEZADO_ANUAL
-      ),
+      length: Math.max(0, hojaAnual.rowCount - FILA_ENCABEZADO_ANUAL),
     },
     (_, indice) => {
       const fila = hojaAnual.getRow(indice + FILA_ENCABEZADO_ANUAL + 1);
-      const id = idAnual
-        ? textoCelda(fila.getCell(idAnual).value)
-        : "";
+      const id = idAnual ? textoCelda(fila.getCell(idAnual).value) : "";
       return [
         id,
         nombreAnual ? textoCelda(fila.getCell(nombreAnual).value) : "",
@@ -423,10 +458,10 @@ async function huellaArchivo(ruta: string): Promise<string> {
           : "",
         cohorteAnual ? textoCelda(fila.getCell(cohorteAnual).value) : "",
         ...columnasSesiones.map((columna) =>
-          textoCelda(fila.getCell(columna).value)
+          textoCelda(fila.getCell(columna).value),
         ),
       ];
-    }
+    },
   ).filter((fila) => fila[0] !== "");
 
   const cabecerasEjes = mapaEncabezados(hojaEjes, 1);
@@ -440,20 +475,25 @@ async function huellaArchivo(ruta: string): Promise<string> {
     buscarColumna(cabecerasEjes, "Dirección"),
     fechaEjes,
   ].filter((columna): columna is number => columna !== undefined);
-  const ejes = Array.from({ length: Math.max(0, hojaEjes.rowCount - 1) }, (_, indice) => {
-    const fila = hojaEjes.getRow(indice + 2);
-    const fecha = fechaEjes
-      ? fechaCelda(fila.getCell(fechaEjes).value)
-      : undefined;
-    if (
-      !idEjes ||
-      !textoCelda(fila.getCell(idEjes).value) ||
-      !fecha?.startsWith(`${new Date().getFullYear()}-`)
-    ) {
-      return [];
-    }
-    return columnasEjes.map((columna) => textoCelda(fila.getCell(columna).value));
-  }).filter((fila) => fila.length > 0);
+  const ejes = Array.from(
+    {length: Math.max(0, hojaEjes.rowCount - 1)},
+    (_, indice) => {
+      const fila = hojaEjes.getRow(indice + 2);
+      const fecha = fechaEjes
+        ? fechaCelda(fila.getCell(fechaEjes).value)
+        : undefined;
+      if (
+        !idEjes ||
+        !textoCelda(fila.getCell(idEjes).value) ||
+        !fecha?.startsWith(`${new Date().getFullYear()}-`)
+      ) {
+        return [];
+      }
+      return columnasEjes.map((columna) =>
+        textoCelda(fila.getCell(columna).value),
+      );
+    },
+  ).filter((fila) => fila.length > 0);
 
   const contenidoSincronizado = JSON.stringify({
     anual: anual.sort((a, b) => a[0].localeCompare(b[0])),
@@ -461,18 +501,23 @@ async function huellaArchivo(ruta: string): Promise<string> {
   });
   const digest = await crypto.subtle.digest(
     "SHA-256",
-    new TextEncoder().encode(contenidoSincronizado)
+    new TextEncoder().encode(contenidoSincronizado),
   );
   return Array.from(new Uint8Array(digest), (byte) =>
-    byte.toString(16).padStart(2, "0")
+    byte.toString(16).padStart(2, "0"),
   ).join("");
+}
+
+async function huellaArchivo(ruta: string): Promise<string> {
+  const {hojaAnual, hojaEjes} = await cargarLibro(ruta);
+  return huellaLibro(hojaAnual, hojaEjes);
 }
 
 function buscarFilaPorId(
   hoja: InstanceType<typeof import("exceljs").Workbook>["worksheets"][number],
   filaEncabezado: number,
   columnaId: number,
-  idExterno: string
+  idExterno: string,
 ): number | undefined {
   for (let fila = filaEncabezado + 1; fila <= hoja.rowCount; fila += 1) {
     if (textoCelda(hoja.getRow(fila).getCell(columnaId).value) === idExterno) {
@@ -486,13 +531,17 @@ function buscarFilaVacia(
   hoja: InstanceType<typeof import("exceljs").Workbook>["worksheets"][number],
   filaEncabezado: number,
   columnaId: number,
-  columnasProtegidas: number[]
+  columnasProtegidas: number[],
 ): number {
   for (let fila = filaEncabezado + 1; fila <= hoja.rowCount + 1; fila += 1) {
     const row = hoja.getRow(fila);
     let tieneContenido = false;
-    row.eachCell({ includeEmpty: false }, (celda) => {
-      if (celda.value !== null && celda.value !== undefined && celda.value !== "") {
+    row.eachCell({includeEmpty: false}, (celda) => {
+      if (
+        celda.value !== null &&
+        celda.value !== undefined &&
+        celda.value !== ""
+      ) {
         tieneContenido = true;
       }
     });
@@ -512,38 +561,56 @@ function escribirSiExiste(
   fila: number,
   encabezados: Map<string, number>,
   encabezado: string,
-  valor: ValorCelda
+  valor: ValorCelda,
 ): void {
   const columna = buscarColumna(encabezados, encabezado);
   if (columna) hoja.getRow(fila).getCell(columna).value = valor;
 }
 
 function valoresPlanilla(
-  hojaAnual: InstanceType<typeof import("exceljs").Workbook>["worksheets"][number],
-  hojaEjes: InstanceType<typeof import("exceljs").Workbook>["worksheets"][number],
-  familia: Familia
-): void {
-  if (!familia.idExterno) return;
+  hojaAnual: InstanceType<
+    typeof import("exceljs").Workbook
+  >["worksheets"][number],
+  hojaEjes: InstanceType<
+    typeof import("exceljs").Workbook
+  >["worksheets"][number],
+  familia: Familia,
+): string[] {
+  if (!familia.idExterno) {
+    console.warn(
+      "[planillaLocal] No se escribieron fechas: la familia no tiene idExterno.",
+      {familia: familia.nombre, fechaInicio: familia.fechaInicio},
+    );
+    return [];
+  }
+  const fechasReprogramadasExportadas: string[] = [];
 
-  const cabecerasAnuales = mapaEncabezados(
-    hojaAnual,
-    FILA_ENCABEZADO_ANUAL
-  );
+  const cabecerasAnuales = mapaEncabezados(hojaAnual, FILA_ENCABEZADO_ANUAL);
   const idAnual = buscarColumna(cabecerasAnuales, "Id Familia");
   const nombreAnual = buscarColumna(cabecerasAnuales, "Nombre Familia");
   const representanteAnual = buscarColumna(
     cabecerasAnuales,
-    "Representante de Familia"
+    "Representante de Familia",
   );
   if (!idAnual || !nombreAnual || !representanteAnual) {
-    throw new Error("No se pudieron reconocer las columnas de la hoja anual.");
+    const error = "No se pudieron reconocer las columnas de la hoja anual.";
+    console.error("[planillaLocal] Error al escribir fechas.", {
+      familiaId: familia.idExterno,
+      familia: familia.nombre,
+      fila: FILA_ENCABEZADO_ANUAL,
+      columnaId: idAnual,
+      columnaNombre: nombreAnual,
+      columnaRepresentante: representanteAnual,
+      error,
+    });
+    throw new Error(error);
   }
 
   let filaAnual = buscarFilaPorId(
     hojaAnual,
     FILA_ENCABEZADO_ANUAL,
     idAnual,
-    familia.idExterno
+    familia.idExterno,
   );
   const crearAnual =
     !filaAnual &&
@@ -554,9 +621,28 @@ function valoresPlanilla(
       representanteAnual,
     ]);
   }
+  if (!filaAnual) {
+    console.warn(
+      "[planillaLocal] No se escribió la familia en la hoja anual.",
+      {
+        familiaId: familia.idExterno,
+        familia: familia.nombre,
+        fechaInicio: familia.fechaInicio,
+        fila: undefined,
+        columnaId: idAnual,
+        error:
+          "La familia no tiene fila existente y su fechaInicio no corresponde al año actual.",
+      },
+    );
+  }
   if (filaAnual) {
     const filaAnualConfirmada = filaAnual;
-    const filaNueva = !hojaAnual.getRow(filaAnualConfirmada).getCell(idAnual).value;
+    const fechasReprogramadas = fechasReprogramadasPorColumna(
+      familia,
+      columnasFechaPlanilla(hojaAnual),
+    );
+    const filaNueva = !hojaAnual.getRow(filaAnualConfirmada).getCell(idAnual)
+      .value;
     if (filaNueva) {
       hojaAnual.getRow(filaAnualConfirmada).getCell(1).value =
         filaAnualConfirmada - FILA_ENCABEZADO_ANUAL;
@@ -572,21 +658,68 @@ function valoresPlanilla(
       filaAnualConfirmada,
       cabecerasAnuales,
       "N° Cohorte",
-      familia.numeroCohorte ?? null
+      familia.numeroCohorte ?? null,
     );
-    hojaAnual.getRow(FILA_ENCABEZADO_ANUAL).eachCell(
-      { includeEmpty: false },
-      (celda, columna) => {
+    hojaAnual
+      .getRow(FILA_ENCABEZADO_ANUAL)
+      .eachCell({includeEmpty: false}, (celda, columna) => {
         const encabezado = textoCelda(celda.value).trim();
         if (!/^S\d+/i.test(encabezado)) return;
-        const fecha = familia.fechasAcompanamiento?.[
-          `columna-${columna}:${encabezado}`
-        ];
-        hojaAnual.getRow(filaAnualConfirmada).getCell(columna).value = fecha
-          ? new Date(`${fecha}T12:00:00`)
-          : null;
-      }
-    );
+        const clave = `columna-${columna}:${encabezado}`;
+        const fecha =
+          fechasReprogramadas.get(clave) ??
+          familia.fechasAcompanamiento?.[clave];
+        const celdaFecha = hojaAnual
+          .getRow(filaAnualConfirmada)
+          .getCell(columna);
+        const fechaAnterior = fechaCelda(celdaFecha.value);
+        const fechaReprogramada = fechasReprogramadas.get(clave);
+        if (fechaReprogramada && fechaAnterior !== fechaReprogramada) {
+          fechasReprogramadasExportadas.push(fechaReprogramada);
+        }
+        if (fecha) {
+          const fechaEsValida = fechaCelda(fecha);
+          if (!fechaEsValida) {
+            console.error(
+              "[planillaLocal] No se escribió una fecha inválida.",
+              {
+                familiaId: familia.idExterno,
+                familia: familia.nombre,
+                fila: filaAnualConfirmada,
+                columna,
+                encabezado,
+                clave,
+                fecha,
+                error: "El valor no pudo convertirse a una fecha válida.",
+              },
+            );
+          } else {
+            celdaFecha.value = new Date(`${fechaEsValida}T12:00:00`);
+            celdaFecha.numFmt = "dd-mm-yyyy";
+            console.log("[planillaLocal] Fecha escrita.", {
+              familiaId: familia.idExterno,
+              familia: familia.nombre,
+              fila: filaAnualConfirmada,
+              columna,
+              encabezado,
+              clave,
+              fecha: fechaEsValida,
+            });
+          }
+        } else {
+          celdaFecha.value = null;
+          celdaFecha.numFmt = "dd-mm-yyyy";
+          console.log("[planillaLocal] Fecha eliminada o sin valor.", {
+            familiaId: familia.idExterno,
+            familia: familia.nombre,
+            fila: filaAnualConfirmada,
+            columna,
+            encabezado,
+            clave,
+            fecha: null,
+          });
+        }
+      });
   }
 
   const cabecerasEjes = mapaEncabezados(hojaEjes, 1);
@@ -594,7 +727,7 @@ function valoresPlanilla(
   const nombreEjes = buscarColumna(cabecerasEjes, "Nombre Familia");
   const representanteEjes = buscarColumna(
     cabecerasEjes,
-    "Representante de Familia"
+    "Representante de Familia",
   );
   if (!idEjes || !nombreEjes || !representanteEjes) {
     throw new Error("No se pudieron reconocer las columnas de la hoja EJES.");
@@ -605,8 +738,9 @@ function valoresPlanilla(
   if (
     filaEjes &&
     columnaFechaEjes &&
-    !fechaCelda(hojaEjes.getRow(filaEjes).getCell(columnaFechaEjes).value)
-      ?.startsWith(`${new Date().getFullYear()}-`)
+    !fechaCelda(
+      hojaEjes.getRow(filaEjes).getCell(columnaFechaEjes).value,
+    )?.startsWith(`${new Date().getFullYear()}-`)
   ) {
     filaEjes = undefined;
   }
@@ -633,23 +767,24 @@ function valoresPlanilla(
       filaEjes,
       cabecerasEjes,
       "Teléfono",
-      familia.telefono
+      familia.telefono,
     );
     escribirSiExiste(
       hojaEjes,
       filaEjes,
       cabecerasEjes,
       "Dirección",
-      familia.direccion
+      familia.direccion,
     );
     escribirSiExiste(
       hojaEjes,
       filaEjes,
       cabecerasEjes,
       "Fecha eje",
-      familia.fechaInicio ? new Date(`${familia.fechaInicio}T12:00:00`) : null
+      familia.fechaInicio ? new Date(`${familia.fechaInicio}T12:00:00`) : null,
     );
   }
+  return fechasReprogramadasExportadas;
 }
 
 let importandoPlanilla = false;
@@ -662,6 +797,10 @@ export function esImportacionPlanillaLocal(): boolean {
 
 export function marcarCambioLocalPlanilla(): void {
   cambiosLocalesPendientes = true;
+  emitirEstado(
+    "pendiente",
+    "Hay cambios pendientes. Sincroniza para guardarlos en la planilla local.",
+  );
 }
 
 export async function importarDesdePlanillaLocal(): Promise<{
@@ -671,7 +810,7 @@ export async function importarDesdePlanillaLocal(): Promise<{
   const ruta = obtenerRutaPlanillaLocal();
   if (!ruta) throw new Error("Primero selecciona una planilla local.");
 
-  const { hojaAnual, hojaEjes } = await cargarLibro(ruta);
+  const {hojaAnual, hojaEjes} = await cargarLibro(ruta);
   const importadas = new Map<string, FamiliaImportada>();
   importarHojaEjes(hojaEjes, importadas);
   importarHojaAnual(hojaAnual, importadas);
@@ -691,18 +830,26 @@ export async function importarDesdePlanillaLocal(): Promise<{
 export async function exportarAPlanillaLocal(): Promise<number> {
   const ruta = obtenerRutaPlanillaLocal();
   if (!ruta) return 0;
-  const { libro, hojaAnual, hojaEjes } = await cargarLibro(ruta);
+  const {libro, hojaAnual, hojaEjes} = await cargarLibro(ruta);
+  const huellaAntes = await huellaLibro(hojaAnual, hojaEjes);
   const familias = await leerFamilias();
-  for (const familia of familias) valoresPlanilla(hojaAnual, hojaEjes, familia);
-  const buffer = await libro.xlsx.writeBuffer();
-  await writeBinaryFile(ruta, Array.from(new Uint8Array(buffer)));
-  ultimaHuella = await huellaArchivo(ruta);
+  const fechasReprogramadas = familias.flatMap((familia) =>
+    valoresPlanilla(hojaAnual, hojaEjes, familia),
+  );
+  ultimaHuella = await huellaLibro(hojaAnual, hojaEjes);
+  if (ultimaHuella !== huellaAntes) {
+    const buffer = await libro.xlsx.writeBuffer();
+    await writeBinaryFile(ruta, Array.from(new Uint8Array(buffer)));
+    fechasReprogramadas.forEach((fecha) =>
+      console.log("Fecha reprogramada sincronizada en Excel:", fecha),
+    );
+  }
   localStorage.setItem(CLAVE_HUELLA, ultimaHuella);
   cambiosLocalesPendientes = false;
   return familias.filter(
     (familia) =>
       !familia.idExterno &&
-      familia.fechaInicio?.startsWith(`${new Date().getFullYear()}-`)
+      familia.fechaInicio?.startsWith(`${new Date().getFullYear()}-`),
   ).length;
 }
 
@@ -713,7 +860,7 @@ function mismaRuta(rutaA: string, rutaB: string): boolean {
 }
 
 export async function exportarCopiaPlanillaLocal(
-  rutaDestino: string
+  rutaDestino: string,
 ): Promise<boolean> {
   const rutaFuente = obtenerRutaPlanillaLocal();
   if (!rutaFuente) return false;
@@ -722,11 +869,16 @@ export async function exportarCopiaPlanillaLocal(
     return true;
   }
 
-  const { libro, hojaAnual, hojaEjes } = await cargarLibro(rutaFuente);
+  const {libro, hojaAnual, hojaEjes} = await cargarLibro(rutaFuente);
   const familias = await leerFamilias();
-  for (const familia of familias) valoresPlanilla(hojaAnual, hojaEjes, familia);
+  const fechasReprogramadas = familias.flatMap((familia) =>
+    valoresPlanilla(hojaAnual, hojaEjes, familia),
+  );
   const buffer = await libro.xlsx.writeBuffer();
   await writeBinaryFile(rutaDestino, Array.from(new Uint8Array(buffer)));
+  fechasReprogramadas.forEach((fecha) =>
+    console.log("Fecha reprogramada sincronizada en Excel:", fecha),
+  );
   return true;
 }
 
@@ -737,7 +889,7 @@ export async function conectarPlanillaLocal(): Promise<{
 } | null> {
   const seleccion = await open({
     multiple: false,
-    filters: [{ name: "Excel", extensions: ["xlsx"] }],
+    filters: [{name: "Excel", extensions: ["xlsx"]}],
   });
   if (typeof seleccion !== "string") return null;
 
@@ -751,9 +903,9 @@ export async function conectarPlanillaLocal(): Promise<{
     window.dispatchEvent(new Event("planilla-local-conectada"));
     emitirEstado(
       "sincronizado",
-      `Planilla conectada. ${importacion.creadas} familias creadas y ${importacion.actualizadas} actualizadas.${omitidas ? ` ${omitidas} familias sin ID externo no se exportaron.` : ""}`
+      `Planilla conectada. ${importacion.creadas} familias creadas y ${importacion.actualizadas} actualizadas.${omitidas ? ` ${omitidas} familias sin ID externo no se exportaron.` : ""}`,
     );
-    return { ruta: seleccion, ...importacion };
+    return {ruta: seleccion, ...importacion};
   } catch (error) {
     if (rutaAnterior) localStorage.setItem(CLAVE_RUTA, rutaAnterior);
     else localStorage.removeItem(CLAVE_RUTA);
@@ -774,7 +926,7 @@ export async function sincronizarPlanillaDesdeApp(): Promise<void> {
     cambiosLocalesPendientes = true;
     emitirEstado(
       "conflicto",
-      "La planilla también cambió. Elige si conservar los datos de la app o los del Excel."
+      "La planilla también cambió. Elige si conservar los datos de la app o los del Excel.",
     );
     return;
   }
@@ -783,8 +935,9 @@ export async function sincronizarPlanillaDesdeApp(): Promise<void> {
   const omitidas = await exportarAPlanillaLocal();
   emitirEstado(
     "sincronizado",
-    `Cambios guardados en la planilla local.${omitidas ? ` ${omitidas} familias sin ID externo no se exportaron.` : ""}`
+    `Cambios guardados en la planilla local.${omitidas ? ` ${omitidas} familias sin ID externo no se exportaron.` : ""}`,
   );
+  window.dispatchEvent(new Event("planilla-local-sincronizada"));
 }
 
 export async function revisarCambiosPlanillaLocal(): Promise<void> {
@@ -804,7 +957,7 @@ export async function revisarCambiosPlanillaLocal(): Promise<void> {
   if (cambiosLocalesPendientes) {
     emitirEstado(
       "conflicto",
-      "La app y el Excel tienen cambios simultáneos; elige qué versión conservar."
+      "La app y el Excel tienen cambios simultáneos; elige qué versión conservar.",
     );
     return;
   }
@@ -814,27 +967,31 @@ export async function revisarCambiosPlanillaLocal(): Promise<void> {
     const resultado = await importarDesdePlanillaLocal();
     emitirEstado(
       "sincronizado",
-      `Excel actualizado: ${resultado.actualizadas} familias sincronizadas.`
+      `Excel actualizado: ${resultado.actualizadas} familias sincronizadas.`,
     );
   } catch (error) {
-    emitirEstado("error", `No se pudieron leer cambios del Excel: ${String(error)}`);
+    emitirEstado(
+      "error",
+      `No se pudieron leer cambios del Excel: ${String(error)}`,
+    );
   }
 }
 
 export async function resolverConflictoPlanilla(
-  version: "app" | "excel"
+  version: "app" | "excel",
 ): Promise<void> {
   if (version === "app") {
     const omitidas = await exportarAPlanillaLocal();
+    window.dispatchEvent(new Event("planilla-local-sincronizada"));
     emitirEstado(
       "sincronizado",
-      `Se conservaron los datos de la app.${omitidas ? ` ${omitidas} familias sin ID externo no se exportaron.` : ""}`
+      `Se conservaron los datos de la app.${omitidas ? ` ${omitidas} familias sin ID externo no se exportaron.` : ""}`,
     );
     return;
   }
   const resultado = await importarDesdePlanillaLocal();
   emitirEstado(
     "sincronizado",
-    `Se conservaron los datos del Excel (${resultado.actualizadas} familias actualizadas).`
+    `Se conservaron los datos del Excel (${resultado.actualizadas} familias actualizadas).`,
   );
 }

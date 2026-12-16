@@ -4,7 +4,6 @@ import {
   marcarCambioLocalPlanilla,
   obtenerRutaPlanillaLocal,
   revisarCambiosPlanillaLocal,
-  sincronizarPlanillaDesdeApp,
 } from "../utils/planillaLocal";
 
 export default function PlanillaLocalSync() {
@@ -25,7 +24,6 @@ export default function PlanillaLocalSync() {
     const alActualizarFamilias = () => {
       if (esImportacionPlanillaLocal() || !obtenerRutaPlanillaLocal()) return;
       marcarCambioLocalPlanilla();
-      ejecutar(sincronizarPlanillaDesdeApp);
     };
     const revisar = () => ejecutar(revisarCambiosPlanillaLocal);
 

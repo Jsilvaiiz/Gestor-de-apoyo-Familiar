@@ -1,5 +1,4 @@
-
-import { useEffect, useRef, useState } from "react";
+import {useEffect, useRef, useState} from "react";
 import {
   CalendarDays,
   FileSpreadsheet,
@@ -10,8 +9,8 @@ import {
 } from "lucide-react";
 import SnippetAlertas from "./SnippetAlertas";
 import SnippetAlertasNinoSano from "./SnippetAlertasNinoSano";
-import type { Vista } from "./BarraLateral";
-import type { SesionProgramada } from "../utils/rutaRegular";
+import type {Vista} from "./BarraLateral";
+import type {SesionProgramada} from "../utils/rutaRegular";
 import {
   conectarPlanillaLocal,
   escucharEstadoPlanillaLocal,
@@ -157,11 +156,11 @@ export function Navbar({
     FamiliaForm: "Registrar familias",
     AdministradorEtiquetas: "Administrar etiquetas",
     VisitasList: "Lista de visitas",
+    GoogleSheets: "Google Sheets",
   };
 
   return (
     <nav className="grid w-full shrink-0 grid-cols-3 items-center gap-3 !rounded-none bg-neutral-900 px-5 py-3 text-white">
-
       <div className="flex min-w-0 items-center gap-2 text-left">
         <button
           type="button"
@@ -194,15 +193,11 @@ export function Navbar({
           onSeleccionarSesion={onIrASesion}
           onSeleccionarRecordatorio={onIrARecordatorio}
         />
-        <SnippetAlertasNinoSano
-          onSeleccionarFamilia={onSeleccionarFamilia}
-        />
+        <SnippetAlertasNinoSano onSeleccionarFamilia={onSeleccionarFamilia} />
       </div>
 
       <div className="min-w-0 text-center">
-        <span className="block text-xs text-zinc-400">
-          Fecha seleccionada
-        </span>
+        <span className="block text-xs text-zinc-400">Fecha seleccionada</span>
 
         <span className="block text-sm font-semibold capitalize">
           {fechaElegida}
@@ -228,7 +223,13 @@ export function Navbar({
             {estadoPlanilla.estado === "conflicto" ? (
               <TriangleAlert size={17} aria-hidden="true" />
             ) : estadoPlanilla.estado === "sincronizando" ? (
-              <RefreshCw size={17} className="animate-spin" aria-hidden="true" />
+              <RefreshCw
+                size={17}
+                className="animate-spin"
+                aria-hidden="true"
+              />
+            ) : estadoPlanilla.estado === "pendiente" ? (
+              <RefreshCw size={17} aria-hidden="true" />
             ) : (
               <FileSpreadsheet size={17} aria-hidden="true" />
             )}
@@ -300,7 +301,8 @@ export function Navbar({
                 role={estadoPlanilla.estado === "error" ? "alert" : "status"}
                 className={`mb-2 text-xs ${
                   estadoPlanilla.estado === "error" ||
-                  estadoPlanilla.estado === "conflicto"
+                  estadoPlanilla.estado === "conflicto" ||
+                  estadoPlanilla.estado === "pendiente"
                     ? "text-amber-300"
                     : "text-zinc-400"
                 }`}

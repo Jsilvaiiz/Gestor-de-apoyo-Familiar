@@ -1,12 +1,15 @@
-
 import {
   readTextFile,
   writeTextFile,
   createDir,
   exists,
 } from "@tauri-apps/api/fs";
-import { invoke } from "@tauri-apps/api/tauri";
-import { obtenerArchivoFamilias, obtenerDirectorioFamilias } from "./rutasFamilias";
+import {invoke} from "@tauri-apps/api/tauri";
+import {
+  obtenerArchivoFamilias,
+  obtenerDirectorioFamilias,
+} from "./rutasFamilias";
+import type {GoogleRows} from "../types/google";
 
 export interface Observacion {
   id: string;
@@ -42,27 +45,35 @@ export interface Familia {
   observaciones?: Observacion[];
   comentariosVisita?: Record<string, Observacion[]>;
   fechasAcompanamiento?: Record<string, string>;
+  datosGoogleSheets?: {
+    spreadsheetId: string;
+    idRemoto: string;
+    filaFamilias: GoogleRows[number];
+  };
 }
 
-export type EstadoAcreditacionNinoSano =
-  | "Realizada"
-  | "Pendiente";
+export type EstadoAcreditacionNinoSano = "Realizada" | "Pendiente";
 
 export function obtenerEstadoAcreditacionNinoSano(
-  familia: Pick<Familia, "ninoSano" | "ninoSanoAcreditado">
+  familia: Pick<Familia, "ninoSano" | "ninoSanoAcreditado">,
 ): EstadoAcreditacionNinoSano | null {
   if (!familia.ninoSano) return null;
   return familia.ninoSanoAcreditado ? "Realizada" : "Pendiente";
 }
 
-async function escribirFamilias(familias: Familia[]): Promise<void> {
+async function escribirFamilias(
+  familias: Familia[],
+  origen: "local" | "google" = "local",
+): Promise<void> {
   const directorio = await obtenerDirectorioFamilias();
-  await createDir(directorio, { recursive: true });
+  await createDir(directorio, {recursive: true});
   const contenido = await invoke<string>("cifrar_datos", {
     contenido: JSON.stringify(familias, null, 2),
   });
   await writeTextFile(await obtenerArchivoFamilias(), contenido);
-  window.dispatchEvent(new Event("familias-actualizadas"));
+  window.dispatchEvent(
+    new CustomEvent("familias-actualizadas", {detail: {origen}}),
+  );
 }
 
 function esFechaValida(fecha: string): boolean {
@@ -126,10 +137,10 @@ function migrarComentariosVisita(familia: Familia): {
 } {
   const guardados = familia.comentariosVisita;
   if (!guardados || typeof guardados !== "object" || Array.isArray(guardados)) {
-    return { comentariosVisita: guardados, actualizadas: false };
+    return {comentariosVisita: guardados, actualizadas: false};
   }
 
-  const comentariosVisita = { ...guardados };
+  const comentariosVisita = {...guardados};
   let actualizadas = false;
   for (const [clave, datos] of Object.entries(guardados)) {
     const [familiaId, fechaAPS, fechaASL, ...resto] = clave.split(":");
@@ -157,9 +168,11 @@ function migrarComentariosVisita(familia: Familia): {
       const destino = Array.isArray(comentariosVisita[claveSeparada])
         ? comentariosVisita[claveSeparada]
         : [];
-      const idsExistentes = new Set(destino.map((observacion) => observacion.id));
+      const idsExistentes = new Set(
+        destino.map((observacion) => observacion.id),
+      );
       const nuevas = observaciones.filter(
-        (observacion) => !idsExistentes.has(observacion.id)
+        (observacion) => !idsExistentes.has(observacion.id),
       );
       if (nuevas.length > 0) {
         comentariosVisita[claveSeparada] = [...destino, ...nuevas];
@@ -249,7 +262,7 @@ function normalizarFamilias(datos: unknown[]): {
     };
   });
 
-  return { familias, actualizadas };
+  return {familias, actualizadas};
 }
 
 export async function leerFamilias(): Promise<Familia[]> {
@@ -261,9 +274,9 @@ export async function leerFamilias(): Promise<Familia[]> {
   }
 
   const contenido = await readTextFile(archivo);
-  const descifrado = await invoke<{ contenido: string; cifrado: boolean }>(
+  const descifrado = await invoke<{contenido: string; cifrado: boolean}>(
     "descifrar_datos",
-    { contenido }
+    {contenido},
   );
   const datos: unknown = JSON.parse(descifrado.contenido);
 
@@ -279,16 +292,18 @@ export async function leerFamilias(): Promise<Familia[]> {
   return normalizadas.familias;
 }
 
+export async function reemplazarFamilias(familias: Familia[]): Promise<void> {
+  await escribirFamilias(familias, "google");
+}
 
 export async function guardarFamilia(
-  familia: Omit<Familia, "numeroFamilia">
+  familia: Omit<Familia, "numeroFamilia">,
 ): Promise<void> {
   const familias = await leerFamilias();
 
   const duplicada = familias.some(
     (f) =>
-      f.nombre.trim().toLowerCase() ===
-      familia.nombre.trim().toLowerCase()
+      f.nombre.trim().toLowerCase() === familia.nombre.trim().toLowerCase(),
   );
 
   if (duplicada) {
@@ -298,9 +313,9 @@ export async function guardarFamilia(
   const numeroFamilia =
     familias.reduce(
       (mayor, actual) => Math.max(mayor, actual.numeroFamilia),
-      0
+      0,
     ) + 1;
-  familias.push({ ...familia, numeroFamilia });
+  familias.push({...familia, numeroFamilia});
 
   await escribirFamilias(familias);
 }
@@ -315,13 +330,13 @@ export async function importarFamiliasPlanilla(
     fechaInicio?: string;
     numeroCohorte?: string;
     fechasAcompanamiento?: Record<string, string>;
-  }>
-): Promise<{ creadas: number; actualizadas: number }> {
+  }>,
+): Promise<{creadas: number; actualizadas: number}> {
   const familias = await leerFamilias();
   let siguienteNumero =
     familias.reduce(
       (mayor, familia) => Math.max(mayor, familia.numeroFamilia),
-      0
+      0,
     ) + 1;
   let creadas = 0;
   let actualizadas = 0;
@@ -333,7 +348,7 @@ export async function importarFamiliasPlanilla(
     if (!idExterno || !nombre || !representante) continue;
 
     let indice = familias.findIndex(
-      (familia) => familia.idExterno === idExterno
+      (familia) => familia.idExterno === idExterno,
     );
     if (indice === -1) {
       indice = familias.findIndex(
@@ -342,7 +357,7 @@ export async function importarFamiliasPlanilla(
           familia.nombre.trim().toLocaleLowerCase() ===
             nombre.toLocaleLowerCase() &&
           familia.representante.trim().toLocaleLowerCase() ===
-            representante.toLocaleLowerCase()
+            representante.toLocaleLowerCase(),
       );
     }
 
@@ -388,18 +403,15 @@ export async function importarFamiliasPlanilla(
   if (creadas > 0 || actualizadas > 0) {
     await escribirFamilias(familias);
   }
-  return { creadas, actualizadas };
+  return {creadas, actualizadas};
 }
 
-
 export async function editarFamilia(
-  familiaActualizada: Familia
+  familiaActualizada: Familia,
 ): Promise<void> {
   const familias = await leerFamilias();
 
-  const indice = familias.findIndex(
-    (f) => f.id === familiaActualizada.id
-  );
+  const indice = familias.findIndex((f) => f.id === familiaActualizada.id);
 
   if (indice === -1) {
     throw new Error("No se encontró la familia");
@@ -409,7 +421,7 @@ export async function editarFamilia(
     (f) =>
       f.id !== familiaActualizada.id &&
       f.nombre.trim().toLowerCase() ===
-        familiaActualizada.nombre.trim().toLowerCase()
+        familiaActualizada.nombre.trim().toLowerCase(),
   );
 
   if (duplicada) {
@@ -421,10 +433,9 @@ export async function editarFamilia(
   await escribirFamilias(familias);
 }
 
-
 export async function cambiarEstadoFamilia(
   id: string,
-  archivar: boolean
+  archivar: boolean,
 ): Promise<void> {
   const familias = await leerFamilias();
 
@@ -442,21 +453,21 @@ export async function cambiarEstadoFamilia(
 function actualizarReprogramacion(
   reprogramadas: SesionReprogramada[],
   fechaOriginal: string,
-  fechaNueva: string
+  fechaNueva: string,
 ): SesionReprogramada[] {
   const restantes = reprogramadas.filter(
-    (sesion) => sesion.fechaOriginal !== fechaOriginal
+    (sesion) => sesion.fechaOriginal !== fechaOriginal,
   );
   if (fechaOriginal !== fechaNueva) {
-    restantes.push({ fechaOriginal, fechaNueva });
+    restantes.push({fechaOriginal, fechaNueva});
   }
   return restantes;
 }
 
 export async function reprogramarVisitaFamilia(
   id: string,
-  fechasOriginales: { aps?: string; asl?: string },
-  fechaNueva: string
+  fechasOriginales: {aps?: string; asl?: string},
+  fechaNueva: string,
 ): Promise<Familia> {
   if (!esFechaValida(fechaNueva)) {
     throw new Error("La fecha nueva de la visita no es válida");
@@ -475,19 +486,19 @@ export async function reprogramarVisitaFamilia(
     throw new Error("No se encontró la familia");
   }
 
-  const familiaActualizada = { ...familias[indice] };
+  const familiaActualizada = {...familias[indice]};
   if (fechasOriginales.aps) {
     familiaActualizada.sesionesReprogramadas = actualizarReprogramacion(
       familiaActualizada.sesionesReprogramadas ?? [],
       fechasOriginales.aps,
-      fechaNueva
+      fechaNueva,
     );
   }
   if (fechasOriginales.asl) {
     familiaActualizada.sesionesASLReprogramadas = actualizarReprogramacion(
       familiaActualizada.sesionesASLReprogramadas ?? [],
       fechasOriginales.asl,
-      fechaNueva
+      fechaNueva,
     );
   }
   familias[indice] = familiaActualizada;
@@ -498,7 +509,7 @@ export async function reprogramarVisitaFamilia(
 export async function reprogramarSesionFamilia(
   id: string,
   fechaOriginal: string,
-  fechaNueva: string
+  fechaNueva: string,
 ): Promise<Familia> {
   if (!esFechaValida(fechaOriginal)) {
     throw new Error("La fecha original de la sesión no es válida");
@@ -506,8 +517,8 @@ export async function reprogramarSesionFamilia(
 
   const familiaActualizada = await reprogramarVisitaFamilia(
     id,
-    { aps: fechaOriginal },
-    fechaNueva
+    {aps: fechaOriginal},
+    fechaNueva,
   );
   return familiaActualizada;
 }
@@ -515,7 +526,7 @@ export async function reprogramarSesionFamilia(
 export async function editarObservacionFamilia(
   familiaId: string,
   observacionId: string,
-  texto: string
+  texto: string,
 ): Promise<Familia> {
   const textoActualizado = texto.trim();
   if (!textoActualizado) {
@@ -526,7 +537,9 @@ export async function editarObservacionFamilia(
   }
 
   const familias = await leerFamilias();
-  const indiceFamilia = familias.findIndex((familia) => familia.id === familiaId);
+  const indiceFamilia = familias.findIndex(
+    (familia) => familia.id === familiaId,
+  );
   if (indiceFamilia === -1) {
     throw new Error("La familia ya no existe");
   }
@@ -534,7 +547,7 @@ export async function editarObservacionFamilia(
   const familia = familias[indiceFamilia];
   const observaciones = familia.observaciones ?? [];
   const indiceObservacion = observaciones.findIndex(
-    (observacion) => observacion.id === observacionId
+    (observacion) => observacion.id === observacionId,
   );
   if (indiceObservacion === -1) {
     throw new Error("El comentario ya no existe");
@@ -557,7 +570,7 @@ export async function editarObservacionFamilia(
 
 export async function agregarObservacionFamilia(
   familiaId: string,
-  texto: string
+  texto: string,
 ): Promise<Familia> {
   const textoNuevo = texto.trim();
   if (!textoNuevo) {
@@ -568,7 +581,9 @@ export async function agregarObservacionFamilia(
   }
 
   const familias = await leerFamilias();
-  const indiceFamilia = familias.findIndex((familia) => familia.id === familiaId);
+  const indiceFamilia = familias.findIndex(
+    (familia) => familia.id === familiaId,
+  );
   if (indiceFamilia === -1) {
     throw new Error("La familia ya no existe");
   }
@@ -593,7 +608,7 @@ export async function agregarObservacionFamilia(
 export async function agregarObservacionVisitaFamilia(
   familiaId: string,
   claveSesion: string,
-  texto: string
+  texto: string,
 ): Promise<Familia> {
   const textoNuevo = texto.trim();
   if (!textoNuevo) {
@@ -604,7 +619,9 @@ export async function agregarObservacionVisitaFamilia(
   }
 
   const familias = await leerFamilias();
-  const indiceFamilia = familias.findIndex((familia) => familia.id === familiaId);
+  const indiceFamilia = familias.findIndex(
+    (familia) => familia.id === familiaId,
+  );
   if (indiceFamilia === -1) {
     throw new Error("La familia ya no existe");
   }
@@ -636,7 +653,7 @@ export async function editarObservacionVisitaFamilia(
   familiaId: string,
   claveSesion: string,
   observacionId: string,
-  texto: string
+  texto: string,
 ): Promise<Familia> {
   const textoActualizado = texto.trim();
   if (!textoActualizado) {
@@ -647,7 +664,9 @@ export async function editarObservacionVisitaFamilia(
   }
 
   const familias = await leerFamilias();
-  const indiceFamilia = familias.findIndex((familia) => familia.id === familiaId);
+  const indiceFamilia = familias.findIndex(
+    (familia) => familia.id === familiaId,
+  );
   if (indiceFamilia === -1) {
     throw new Error("La familia ya no existe");
   }
@@ -656,7 +675,7 @@ export async function editarObservacionVisitaFamilia(
   const comentariosVisita = familia.comentariosVisita ?? {};
   const comentarios = comentariosVisita[claveSesion] ?? [];
   const indiceComentario = comentarios.findIndex(
-    (comentario) => comentario.id === observacionId
+    (comentario) => comentario.id === observacionId,
   );
   if (indiceComentario === -1) {
     throw new Error("El comentario de la visita ya no existe");
@@ -683,42 +702,44 @@ export async function editarObservacionVisitaFamilia(
 export async function actualizarEstadoSesionFamilia(
   familiaId: string,
   fechaOriginal: string,
-  realizada: boolean
+  realizada: boolean,
 ): Promise<Familia> {
   if (!esFechaValida(fechaOriginal)) {
     throw new Error("La fecha original de la sesión no es válida");
   }
   return actualizarEstadoVisitaFamilia(
     familiaId,
-    { aps: fechaOriginal },
-    realizada
+    {aps: fechaOriginal},
+    realizada,
   );
 }
 
 export async function actualizarEstadoVisitaFamilia(
   familiaId: string,
-  fechasOriginales: { aps?: string; asl?: string },
+  fechasOriginales: {aps?: string; asl?: string},
   realizada: boolean,
   fechasPlanilla?: {
     fechaRealizacion?: string;
-    claves: { aps?: string; asl?: string };
-  }
+    claves: {aps?: string; asl?: string};
+  },
 ): Promise<Familia> {
   const fechas = [fechasOriginales.aps, fechasOriginales.asl].filter(
-    (fecha): fecha is string => fecha !== undefined
+    (fecha): fecha is string => fecha !== undefined,
   );
   if (fechas.length === 0 || fechas.some((fecha) => !esFechaValida(fecha))) {
     throw new Error("La visita no tiene fechas originales válidas");
   }
 
   const familias = await leerFamilias();
-  const indiceFamilia = familias.findIndex((familia) => familia.id === familiaId);
+  const indiceFamilia = familias.findIndex(
+    (familia) => familia.id === familiaId,
+  );
   if (indiceFamilia === -1) {
     throw new Error("No se encontró la familia");
   }
 
   const familia = familias[indiceFamilia];
-  const familiaActualizada = { ...familia };
+  const familiaActualizada = {...familia};
   if (fechasOriginales.aps) {
     const realizadas = new Set(familiaActualizada.sesionesRealizadas ?? []);
     if (realizada) realizadas.add(fechasOriginales.aps);
@@ -741,7 +762,25 @@ export async function actualizarEstadoVisitaFamilia(
     ...(familiaActualizada.fechasAcompanamiento ?? {}),
   };
   let fechasAcompanamientoModificadas = false;
-  for (const clave of [fechasPlanilla?.claves.aps, fechasPlanilla?.claves.asl]) {
+  for (const [tipo, fechaOriginal] of [
+    ["aps", fechasOriginales.aps],
+    ["asl", fechasOriginales.asl],
+  ] as const) {
+    if (!fechaOriginal) continue;
+    const claveRealizacion = `sesion-${tipo}:${fechaOriginal}`;
+    if (realizada && fechasPlanilla?.fechaRealizacion) {
+      fechasAcompanamiento[claveRealizacion] =
+        fechasPlanilla.fechaRealizacion;
+      fechasAcompanamientoModificadas = true;
+    } else if (!realizada && claveRealizacion in fechasAcompanamiento) {
+      delete fechasAcompanamiento[claveRealizacion];
+      fechasAcompanamientoModificadas = true;
+    }
+  }
+  for (const clave of [
+    fechasPlanilla?.claves.aps,
+    fechasPlanilla?.claves.asl,
+  ]) {
     if (!clave) continue;
     if (realizada && fechasPlanilla?.fechaRealizacion) {
       fechasAcompanamiento[clave] = fechasPlanilla.fechaRealizacion;

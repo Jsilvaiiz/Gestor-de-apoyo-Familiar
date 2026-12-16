@@ -44,16 +44,15 @@ export default function FamiliasExcelSync() {
     }
 
     reintentarRef.current = sincronizar;
-    window.addEventListener("familias-actualizadas", sincronizar);
     window.addEventListener("planilla-local-conectada", sincronizar);
+    window.addEventListener("planilla-local-sincronizada", sincronizar);
     window.addEventListener("focus", alRecuperarFoco);
-    sincronizar();
 
     return () => {
       desmontado = true;
       reintentarRef.current = () => {};
-      window.removeEventListener("familias-actualizadas", sincronizar);
       window.removeEventListener("planilla-local-conectada", sincronizar);
+      window.removeEventListener("planilla-local-sincronizada", sincronizar);
       window.removeEventListener("focus", alRecuperarFoco);
     };
   }, []);

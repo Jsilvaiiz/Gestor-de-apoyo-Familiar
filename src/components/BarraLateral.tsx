@@ -1,13 +1,7 @@
-import { useEffect } from "react";
-import {
-  CalendarDays,
-  Tags,
-  Users,
-  UserPlus,
-  X,
-} from "lucide-react";
+import {useEffect} from "react";
+import {CalendarDays, Tags, Users, UserPlus, X} from "lucide-react";
 import VisitasList from "./VisitasList";
-import type { SesionProgramada } from "../utils/rutaRegular";
+import type {SesionProgramada} from "../utils/rutaRegular";
 
 export type Vista =
   | "calendario"
@@ -15,7 +9,8 @@ export type Vista =
   | "FamiliaDetalle"
   | "FamiliaForm"
   | "AdministradorEtiquetas"
-  | "VisitasList";
+  | "VisitasList"
+  | "GoogleSheets";
 
 interface BarraLateralProps {
   abierta: boolean;
@@ -65,9 +60,7 @@ export default function BarraLateral({
       className={`${
         abierta ? "fixed inset-0 z-[90] bg-black/60" : "hidden"
       } min-[1100px]:relative min-[1100px]:inset-auto min-[1100px]:z-auto min-[1100px]:block min-[1100px]:h-full min-[1100px]:w-72 min-[1100px]:shrink-0 min-[1100px]:bg-transparent ${
-        anchoFlexible
-          ? "min-[1100px]:min-w-0 min-[1100px]:flex-1"
-          : ""
+        anchoFlexible ? "min-[1100px]:min-w-0 min-[1100px]:flex-1" : ""
       }`}
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onCerrar();
@@ -144,6 +137,16 @@ export default function BarraLateral({
           >
             <UserPlus size={18} aria-hidden="true" />
             <span className="sidebar-label">Registrar familia</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => elegirVista("GoogleSheets")}
+            title="Google Sheets"
+            className={`sidebar-menu-option ${estiloOpcion("GoogleSheets")}`}
+          >
+            <UserPlus size={18} aria-hidden="true" />
+            <span className="sidebar-label">Google Sheets</span>
           </button>
         </section>
       </aside>

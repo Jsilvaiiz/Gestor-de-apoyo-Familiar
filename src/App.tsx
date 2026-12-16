@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import {useEffect, useState} from "react";
 
 import SnippetCalendar from "./components/SnippetCalendar";
 import FamiliaList from "./components/FamiliaList";
@@ -6,25 +6,27 @@ import FamiliaDetalle from "./components/FamiliaDetalle";
 import FamiliaForm from "./components/FamiliaForm";
 import AdministradorEtiquetas from "./components/AdministradorEtiquetas";
 import Navbar from "./components/Navbar";
-import BarraLateral, { type Vista } from "./components/BarraLateral";
+import BarraLateral, {type Vista} from "./components/BarraLateral";
 import FamiliasExcelSync from "./components/FamiliasExcelSync";
 import BarraInferior from "./components/BarraInferior";
 import VisitasList from "./components/VisitasList";
-import type { SesionProgramada } from "./utils/rutaRegular";
+import type {SesionProgramada} from "./utils/rutaRegular";
 
-import { migrarEtiquetasAntiguas } from "./utils/migrarEtiquetas";
+import {migrarEtiquetasAntiguas} from "./utils/migrarEtiquetas";
 import LoginScreen from "./components/LoginScreen";
 import PlanillaLocalSync from "./components/PlanillaLocalSync";
 import CortinaBloqueo from "./components/CortinaBloqueo";
+import GoogleSheets from "./components/GoogleSheets";
+import GoogleSheetsSync from "./components/GoogleSheetsSync";
 
 const TIEMPOS_BLOQUEO_MINUTOS = [1, 2, 5, 10, 15, 30];
 const CLAVE_TIEMPO_BLOQUEO = "tiempo-bloqueo-inactividad";
 const CLAVE_SESION_ACTIVA = "gestor-sesion-activa";
 
-function leerSesionActiva(): { usuario: string | null; error: string } {
+function leerSesionActiva(): {usuario: string | null; error: string} {
   try {
     const usuario = sessionStorage.getItem(CLAVE_SESION_ACTIVA)?.trim();
-    return { usuario: usuario || null, error: "" };
+    return {usuario: usuario || null, error: ""};
   } catch (error) {
     return {
       usuario: null,
@@ -36,7 +38,7 @@ function leerSesionActiva(): { usuario: string | null; error: string } {
 function App() {
   const [sesionInicial] = useState(leerSesionActiva);
   const [usuarioActivo, setUsuarioActivo] = useState<string | null>(
-    sesionInicial.usuario
+    sesionInicial.usuario,
   );
   const [errorSesion, setErrorSesion] = useState(sesionInicial.error);
   const [cortinaActiva, setCortinaActiva] = useState(false);
@@ -52,8 +54,7 @@ function App() {
   useEffect(() => {
     void migrarEtiquetasAntiguas().catch((error) => {
       setErrorMigracion(
-        "No se pudieron actualizar las etiquetas antiguas: " +
-          String(error)
+        "No se pudieron actualizar las etiquetas antiguas: " + String(error),
       );
     });
   }, []);
@@ -66,14 +67,14 @@ function App() {
       const minutos = Number(guardado);
       if (!TIEMPOS_BLOQUEO_MINUTOS.includes(minutos)) {
         setErrorConfiguracion(
-          "El tiempo de bloqueo guardado no es válido. Se usará el valor predeterminado."
+          "El tiempo de bloqueo guardado no es válido. Se usará el valor predeterminado.",
         );
         return;
       }
       setTiempoBloqueoMinutos(minutos);
     } catch (error) {
       setErrorConfiguracion(
-        "No se pudo leer el tiempo de bloqueo: " + String(error)
+        "No se pudo leer el tiempo de bloqueo: " + String(error),
       );
     }
   }, []);
@@ -118,40 +119,32 @@ function App() {
 
     programarBloqueo();
     eventosActividad.forEach((evento) =>
-      window.addEventListener(evento, registrarActividad, { passive: true })
+      window.addEventListener(evento, registrarActividad, {passive: true}),
     );
     document.addEventListener("visibilitychange", revisarAlVolver);
 
     return () => {
       window.clearTimeout(temporizador);
       eventosActividad.forEach((evento) =>
-        window.removeEventListener(evento, registrarActividad)
+        window.removeEventListener(evento, registrarActividad),
       );
       document.removeEventListener("visibilitychange", revisarAlVolver);
     };
   }, [usuarioActivo, cortinaActiva, tiempoBloqueoMinutos]);
 
   // Fecha seleccionada por la usuaria
-  const [fechaSeleccionada, setFechaSeleccionada] =
-    useState(() => new Date());
+  const [fechaSeleccionada, setFechaSeleccionada] = useState(() => new Date());
 
   // Mes que actualmente muestra el calendario
   const [mesVisible, setMesVisible] = useState(() => {
     const hoy = new Date();
 
-    return new Date(
-      hoy.getFullYear(),
-      hoy.getMonth(),
-      1
-    );
+    return new Date(hoy.getFullYear(), hoy.getMonth(), 1);
   });
 
   if (!usuarioActivo) {
     return (
-      <LoginScreen
-        onAuthenticated={iniciarSesion}
-        errorSesion={errorSesion}
-      />
+      <LoginScreen onAuthenticated={iniciarSesion} errorSesion={errorSesion} />
     );
   }
 
@@ -162,7 +155,9 @@ function App() {
       sessionStorage.setItem(CLAVE_SESION_ACTIVA, nombre);
       setErrorSesion("");
     } catch (error) {
-      setErrorSesion(`No se pudo mantener la sesión al recargar: ${String(error)}`);
+      setErrorSesion(
+        `No se pudo mantener la sesión al recargar: ${String(error)}`,
+      );
     }
   }
 
@@ -184,7 +179,7 @@ function App() {
       setErrorConfiguracion("");
     } catch (error) {
       setErrorConfiguracion(
-        "No se pudo guardar el tiempo de bloqueo: " + String(error)
+        "No se pudo guardar el tiempo de bloqueo: " + String(error),
       );
     }
   }
@@ -195,9 +190,7 @@ function App() {
 
     setFechaSeleccionada(hoy);
 
-    setMesVisible(
-      new Date(hoy.getFullYear(), hoy.getMonth(), 1)
-    );
+    setMesVisible(new Date(hoy.getFullYear(), hoy.getMonth(), 1));
 
     setVista("calendario");
   }
@@ -221,7 +214,6 @@ function App() {
 
   return (
     <div className="flex h-screen flex-col bg-neutral-950 text-white">
-
       {/* Barra de navegación */}
       <Navbar
         usuarioActivo={usuarioActivo}
@@ -237,16 +229,19 @@ function App() {
         onVolverAHoy={volverAHoy}
         onIrASesion={irASesion}
         onIrARecordatorio={(fecha) => {
-          setFechaSeleccionada(fecha)
-          setMesVisible(new Date(fecha.getFullYear(), fecha.getMonth(), 1))
-          setVista("calendario")
+          setFechaSeleccionada(fecha);
+          setMesVisible(new Date(fecha.getFullYear(), fecha.getMonth(), 1));
+          setVista("calendario");
         }}
         onSeleccionarFamilia={abrirFichaFamilia}
       />
       <PlanillaLocalSync />
 
       {errorSesion && (
-        <p role="alert" className="bg-red-900/40 px-5 py-2 text-sm text-red-300">
+        <p
+          role="alert"
+          className="bg-red-900/40 px-5 py-2 text-sm text-red-300"
+        >
           {errorSesion}
         </p>
       )}
@@ -259,6 +254,7 @@ function App() {
         </p>
       )}
       <FamiliasExcelSync />
+      <GoogleSheetsSync />
       {/* Contenido principal */}
       <div className="flex min-h-0 flex-1">
         <BarraLateral
@@ -277,39 +273,39 @@ function App() {
               : ""
           }`}
         >
-
-        {vista === "calendario" ? (
-          <SnippetCalendar
-            selectedDate={fechaSeleccionada}
-            onSelectDate={setFechaSeleccionada}
-            visibleMonth={mesVisible}
-            onVisibleMonthChange={setMesVisible}
-            familiasSeleccionadas={familiasSeleccionadasCalendario}
-            onFamiliasSeleccionadasChange={setFamiliasSeleccionadasCalendario}
-            onVerFichaFamilia={abrirFichaFamilia}
-          />
-        ) : vista === "FamiliaList" ? (
-          <FamiliaList onVerFicha={abrirFichaFamilia} />
-        ) : vista === "FamiliaDetalle" ? (
-          familiaDetalleId ? (
-            <FamiliaDetalle
-              familiaId={familiaDetalleId}
-              onVolver={volverAListaFamilias}
+          {vista === "calendario" ? (
+            <SnippetCalendar
+              selectedDate={fechaSeleccionada}
+              onSelectDate={setFechaSeleccionada}
+              visibleMonth={mesVisible}
+              onVisibleMonthChange={setMesVisible}
+              familiasSeleccionadas={familiasSeleccionadasCalendario}
+              onFamiliasSeleccionadasChange={setFamiliasSeleccionadasCalendario}
+              onVerFichaFamilia={abrirFichaFamilia}
             />
-          ) : (
+          ) : vista === "FamiliaList" ? (
             <FamiliaList onVerFicha={abrirFichaFamilia} />
-          )
-        ) : vista === "FamiliaForm" ? (
-          <FamiliaForm />
-        ) : vista === "AdministradorEtiquetas" ? (
-          <AdministradorEtiquetas />
-        ) : vista === "VisitasList" ? (
-          <VisitasList
-            onSeleccionarSesion={irASesion}
-            familiasSeleccionadas={familiasSeleccionadasCalendario}
-          />
-        ) : null}
-
+          ) : vista === "FamiliaDetalle" ? (
+            familiaDetalleId ? (
+              <FamiliaDetalle
+                familiaId={familiaDetalleId}
+                onVolver={volverAListaFamilias}
+              />
+            ) : (
+              <FamiliaList onVerFicha={abrirFichaFamilia} />
+            )
+          ) : vista === "FamiliaForm" ? (
+            <FamiliaForm />
+          ) : vista === "AdministradorEtiquetas" ? (
+            <AdministradorEtiquetas />
+          ) : vista === "VisitasList" ? (
+            <VisitasList
+              onSeleccionarSesion={irASesion}
+              familiasSeleccionadas={familiasSeleccionadasCalendario}
+            />
+          ) : vista === "GoogleSheets" ? (
+            <GoogleSheets />
+          ) : null}
         </main>
       </div>
       <BarraInferior />
