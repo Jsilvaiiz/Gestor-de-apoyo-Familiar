@@ -20,21 +20,6 @@ JPG, PNG o WebP para la pantalla inicial y la cortina de bloqueo. Se comprime y
 se guarda únicamente en el dispositivo; puedes quitarla para restaurar el fondo
 predeterminado.
 
-## Mapa de reuniones
-
-En **Mapa de reuniones**, cada ubicación se marca manualmente desde la ficha de
-la familia. Las coordenadas se guardan en los datos locales cifrados. El mapa
-usa teselas de OpenStreetMap y su atribución; no envía el texto de la dirección
-a un geocodificador. El proveedor de mapas sí recibe solicitudes de las teselas
-del área que se visualiza. Los grupos sugeridos reúnen familias ubicadas a un
-máximo de 3 km entre sí, en línea recta, y no modifican el calendario.
-El mapa permite acercar o alejar con la rueda del mouse. Desde la ficha se puede
-elegir entre colores recomendados o seleccionar otro color para cada marcador.
-Al seleccionar un marcador se muestra la próxima sesión programada; desde el
-detalle de una sesión del calendario, el icono de ubicación abre y centra el mapa
-en esa familia. Al bloquearse la app mientras se muestra el mapa, vuelve al
-calendario para no dejar esa vista abierta detrás de la cortina.
-
 ## Sincronización local con Excel
 
 En la ruedita de configuración, abre **Planilla local** y selecciona el archivo
