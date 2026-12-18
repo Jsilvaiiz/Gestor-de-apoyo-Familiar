@@ -15,7 +15,9 @@ import type { SesionProgramada } from "./utils/rutaRegular";
 import { migrarEtiquetasAntiguas } from "./utils/migrarEtiquetas";
 import LoginScreen from "./components/LoginScreen";
 import PlanillaLocalSync from "./components/PlanillaLocalSync";
+import GoogleSheetsSync from "./components/GoogleSheetsSync";
 import CortinaBloqueo from "./components/CortinaBloqueo";
+import MapaFamilias from "./components/MapaFamilias";
 
 const TIEMPOS_BLOQUEO_MINUTOS = [1, 2, 5, 10, 15, 30];
 const CLAVE_TIEMPO_BLOQUEO = "tiempo-bloqueo-inactividad";
@@ -44,6 +46,7 @@ function App() {
   const [errorConfiguracion, setErrorConfiguracion] = useState("");
   const [vista, setVista] = useState<Vista>("calendario");
   const [familiaDetalleId, setFamiliaDetalleId] = useState<string | null>(null);
+  const [familiaMapaId, setFamiliaMapaId] = useState<string | null>(null);
   const [barraLateralAbierta, setBarraLateralAbierta] = useState(false);
   const [errorMigracion, setErrorMigracion] = useState("");
   const [familiasSeleccionadasCalendario, setFamiliasSeleccionadasCalendario] =
@@ -84,7 +87,13 @@ function App() {
     const tiempoLimite = tiempoBloqueoMinutos * 60 * 1000;
     let ultimaActividad = Date.now();
     let temporizador: number;
-    const bloquear = () => setCortinaActiva(true);
+    const bloquear = () => {
+      setFamiliaMapaId(null);
+      setVista((vistaActual) =>
+        vistaActual === "MapaFamilias" ? "calendario" : vistaActual
+      );
+      setCortinaActiva(true);
+    };
     const programarBloqueo = (demora = tiempoLimite) => {
       window.clearTimeout(temporizador);
       temporizador = window.setTimeout(bloquear, demora);
@@ -214,6 +223,11 @@ function App() {
     setVista("FamiliaDetalle");
   }
 
+  function verUbicacionFamilia(familiaId: string) {
+    setFamiliaMapaId(familiaId);
+    setVista("MapaFamilias");
+  }
+
   function volverAListaFamilias() {
     setFamiliaDetalleId(null);
     setVista("FamiliaList");
@@ -244,6 +258,7 @@ function App() {
         onSeleccionarFamilia={abrirFichaFamilia}
       />
       <PlanillaLocalSync />
+      <GoogleSheetsSync />
 
       {errorSesion && (
         <p role="alert" className="bg-red-900/40 px-5 py-2 text-sm text-red-300">
@@ -263,20 +278,13 @@ function App() {
       <div className="flex min-h-0 flex-1">
         <BarraLateral
           abierta={barraLateralAbierta}
-          anchoFlexible={vista === "calendario"}
           vistaActual={vista}
           familiasSeleccionadas={familiasSeleccionadasCalendario}
           onCambiarVista={setVista}
           onCerrar={() => setBarraLateralAbierta(false)}
           onIrASesion={irASesion}
         />
-        <main
-          className={`min-h-0 min-w-0 flex-1 overflow-y-auto bg-zinc-800 text-white ${
-            vista === "calendario"
-              ? "min-[1100px]:w-[1200px] min-[1100px]:flex-none"
-              : ""
-          }`}
-        >
+        <main className="min-h-0 min-w-0 flex-1 overflow-y-auto bg-zinc-800 text-white">
 
         {vista === "calendario" ? (
           <SnippetCalendar
@@ -287,6 +295,7 @@ function App() {
             familiasSeleccionadas={familiasSeleccionadasCalendario}
             onFamiliasSeleccionadasChange={setFamiliasSeleccionadasCalendario}
             onVerFichaFamilia={abrirFichaFamilia}
+            onVerUbicacionFamilia={verUbicacionFamilia}
           />
         ) : vista === "FamiliaList" ? (
           <FamiliaList onVerFicha={abrirFichaFamilia} />
@@ -295,12 +304,18 @@ function App() {
             <FamiliaDetalle
               familiaId={familiaDetalleId}
               onVolver={volverAListaFamilias}
+              onVerUbicacionFamilia={verUbicacionFamilia}
             />
           ) : (
             <FamiliaList onVerFicha={abrirFichaFamilia} />
           )
         ) : vista === "FamiliaForm" ? (
           <FamiliaForm />
+        ) : vista === "MapaFamilias" ? (
+          <MapaFamilias
+            onVerFichaFamilia={abrirFichaFamilia}
+            familiaParaEnfocarId={familiaMapaId}
+          />
         ) : vista === "AdministradorEtiquetas" ? (
           <AdministradorEtiquetas />
         ) : vista === "VisitasList" ? (

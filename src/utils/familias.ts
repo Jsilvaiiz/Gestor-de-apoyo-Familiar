@@ -19,6 +19,17 @@ export interface SesionReprogramada {
   fechaNueva: string;
 }
 
+export interface AcreditacionNinoSanoAdicional {
+  fechaInicio: string;
+  acreditada: boolean;
+}
+
+export interface UbicacionFamilia {
+  latitud: number;
+  longitud: number;
+  color?: string;
+}
+
 export interface Familia {
   id: string;
   numeroFamilia: number;
@@ -28,9 +39,11 @@ export interface Familia {
   representante: string;
   telefono: string;
   direccion: string;
+  ubicacion?: UbicacionFamilia;
   ninoSano: boolean;
   ninoSanoAcreditado: boolean;
   fechaInicioAcreditacionNinoSano?: string;
+  acreditacionesAdicionalesNinoSano?: AcreditacionNinoSanoAdicional[];
   fechaInicio?: string;
   sesionesReprogramadas?: SesionReprogramada[];
   sesionesRealizadas?: string[];
@@ -49,10 +62,18 @@ export type EstadoAcreditacionNinoSano =
   | "Pendiente";
 
 export function obtenerEstadoAcreditacionNinoSano(
-  familia: Pick<Familia, "ninoSano" | "ninoSanoAcreditado">
+  familia: Pick<
+    Familia,
+    "ninoSano" | "ninoSanoAcreditado" | "acreditacionesAdicionalesNinoSano"
+  >
 ): EstadoAcreditacionNinoSano | null {
   if (!familia.ninoSano) return null;
-  return familia.ninoSanoAcreditado ? "Realizada" : "Pendiente";
+  return familia.ninoSanoAcreditado &&
+    !familia.acreditacionesAdicionalesNinoSano?.some(
+      (acreditacion) => !acreditacion.acreditada
+    )
+    ? "Realizada"
+    : "Pendiente";
 }
 
 async function escribirFamilias(familias: Familia[]): Promise<void> {
@@ -80,17 +101,42 @@ function esFechaValida(fecha: string): boolean {
   );
 }
 
+function esUbicacionValida(valor: unknown): valor is UbicacionFamilia {
+  if (typeof valor !== "object" || valor === null || Array.isArray(valor)) {
+    return false;
+  }
+  const ubicacion = valor as Record<string, unknown>;
+  return (
+    typeof ubicacion.latitud === "number" &&
+    Number.isFinite(ubicacion.latitud) &&
+    ubicacion.latitud >= -90 &&
+    ubicacion.latitud <= 90 &&
+    typeof ubicacion.longitud === "number" &&
+    Number.isFinite(ubicacion.longitud) &&
+    ubicacion.longitud >= -180 &&
+    ubicacion.longitud <= 180
+  );
+}
+
+function esColorMarcadorValido(valor: unknown): valor is string {
+  return typeof valor === "string" && /^#[0-9a-f]{6}$/i.test(valor);
+}
+
 type FamiliaPersistida = Omit<
   Familia,
   | "numeroFamilia"
+  | "ubicacion"
   | "ninoSano"
   | "ninoSanoAcreditado"
   | "fechaInicioAcreditacionNinoSano"
+  | "acreditacionesAdicionalesNinoSano"
 > & {
   numeroFamilia?: unknown;
+  ubicacion?: unknown;
   ninoSano?: unknown;
   ninoSanoAcreditado?: unknown;
   fechaInicioAcreditacionNinoSano?: unknown;
+  acreditacionesAdicionalesNinoSano?: unknown;
 };
 
 function esFamiliaPersistida(valor: unknown): valor is FamiliaPersistida {
@@ -218,17 +264,42 @@ function normalizarFamilias(datos: unknown[]): {
       typeof familia.ninoSanoAcreditado === "boolean"
         ? familia.ninoSanoAcreditado
         : false;
+    const ubicacion = esUbicacionValida(familia.ubicacion)
+      ? {
+          latitud: familia.ubicacion.latitud,
+          longitud: familia.ubicacion.longitud,
+          ...(esColorMarcadorValido(familia.ubicacion.color)
+            ? { color: familia.ubicacion.color }
+            : {}),
+        }
+      : undefined;
     const fechaInicioAcreditacionNinoSano =
       typeof familia.fechaInicioAcreditacionNinoSano === "string" &&
       esFechaValida(familia.fechaInicioAcreditacionNinoSano)
         ? familia.fechaInicioAcreditacionNinoSano
         : undefined;
+    const acreditacionesAdicionalesNinoSano = Array.isArray(
+      familia.acreditacionesAdicionalesNinoSano
+    )
+      ? familia.acreditacionesAdicionalesNinoSano.filter(
+          (acreditacion): acreditacion is AcreditacionNinoSanoAdicional =>
+            typeof acreditacion === "object" &&
+            acreditacion !== null &&
+            !Array.isArray(acreditacion) &&
+            typeof acreditacion.fechaInicio === "string" &&
+            esFechaValida(acreditacion.fechaInicio) &&
+            typeof acreditacion.acreditada === "boolean"
+        )
+      : undefined;
     if (
       familia.numeroFamilia !== numeroFamilia ||
+      JSON.stringify(familia.ubicacion) !== JSON.stringify(ubicacion) ||
       familia.ninoSano !== ninoSano ||
       familia.ninoSanoAcreditado !== ninoSanoAcreditado ||
       familia.fechaInicioAcreditacionNinoSano !==
-        fechaInicioAcreditacionNinoSano
+        fechaInicioAcreditacionNinoSano ||
+      JSON.stringify(familia.acreditacionesAdicionalesNinoSano) !==
+        JSON.stringify(acreditacionesAdicionalesNinoSano)
     ) {
       actualizadas = true;
     }
@@ -236,9 +307,11 @@ function normalizarFamilias(datos: unknown[]): {
     const familiaNormalizada = {
       ...familia,
       numeroFamilia,
+      ubicacion,
       ninoSano,
       ninoSanoAcreditado,
       fechaInicioAcreditacionNinoSano,
+      acreditacionesAdicionalesNinoSano,
     } as Familia;
     const migracionComentarios = migrarComentariosVisita(familiaNormalizada);
     if (migracionComentarios.actualizadas) actualizadas = true;
@@ -405,12 +478,15 @@ export async function editarFamilia(
     throw new Error("No se encontró la familia");
   }
 
-  const duplicada = familias.some(
-    (f) =>
-      f.id !== familiaActualizada.id &&
-      f.nombre.trim().toLowerCase() ===
-        familiaActualizada.nombre.trim().toLowerCase()
-  );
+  const nombreActual = familias[indice].nombre.trim().toLowerCase();
+  const nombreNuevo = familiaActualizada.nombre.trim().toLowerCase();
+  const duplicada =
+    nombreNuevo !== nombreActual &&
+    familias.some(
+      (f) =>
+        f.id !== familiaActualizada.id &&
+        f.nombre.trim().toLowerCase() === nombreNuevo
+    );
 
   if (duplicada) {
     throw new Error("Ya existe otra familia con ese nombre");

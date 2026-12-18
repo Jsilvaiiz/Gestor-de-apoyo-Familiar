@@ -38,6 +38,7 @@ interface SnippetCalendarProps {
   familiasSeleccionadas: string[] | null;
   onFamiliasSeleccionadasChange: (familias: string[] | null) => void;
   onVerFichaFamilia: (familiaId: string) => void;
+  onVerUbicacionFamilia: (familiaId: string) => void;
 }
 
 function toDateKey(date: Date) {
@@ -55,6 +56,7 @@ function CalendarioContenido({
   familiasSeleccionadas,
   onFamiliasSeleccionadasChange,
   onVerFichaFamilia,
+  onVerUbicacionFamilia,
 }: SnippetCalendarProps) {
   const {
     recordatorios: recordatoriosCalendario,
@@ -455,6 +457,7 @@ function CalendarioContenido({
                                     )
                                   }
                                   onVerFichaFamilia={onVerFichaFamilia}
+                                  onVerUbicacionFamilia={onVerUbicacionFamilia}
                                   onCerrar={() => setSesionAbiertaKey(null)}
                                 />
                               ))}

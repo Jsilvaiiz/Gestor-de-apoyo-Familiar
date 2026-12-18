@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import {
   CalendarDays,
+  MapPin,
   Tags,
   Users,
   UserPlus,
@@ -14,12 +15,12 @@ export type Vista =
   | "FamiliaList"
   | "FamiliaDetalle"
   | "FamiliaForm"
+  | "MapaFamilias"
   | "AdministradorEtiquetas"
   | "VisitasList";
 
 interface BarraLateralProps {
   abierta: boolean;
-  anchoFlexible: boolean;
   vistaActual: Vista;
   familiasSeleccionadas: string[] | null;
   onCambiarVista: (vista: Vista) => void;
@@ -29,7 +30,6 @@ interface BarraLateralProps {
 
 export default function BarraLateral({
   abierta,
-  anchoFlexible,
   vistaActual,
   familiasSeleccionadas,
   onCambiarVista,
@@ -64,11 +64,7 @@ export default function BarraLateral({
     <div
       className={`${
         abierta ? "fixed inset-0 z-[90] bg-black/60" : "hidden"
-      } min-[1100px]:relative min-[1100px]:inset-auto min-[1100px]:z-auto min-[1100px]:block min-[1100px]:h-full min-[1100px]:w-72 min-[1100px]:shrink-0 min-[1100px]:bg-transparent ${
-        anchoFlexible
-          ? "min-[1100px]:min-w-0 min-[1100px]:flex-1"
-          : ""
-      }`}
+      } min-[1100px]:relative min-[1100px]:inset-auto min-[1100px]:z-auto min-[1100px]:block min-[1100px]:h-full min-[1100px]:w-[clamp(12rem,17vw,18rem)] min-[1100px]:shrink-0 min-[1100px]:bg-transparent`}
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onCerrar();
       }}
@@ -144,6 +140,15 @@ export default function BarraLateral({
           >
             <UserPlus size={18} aria-hidden="true" />
             <span className="sidebar-label">Registrar familia</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => elegirVista("MapaFamilias")}
+            title="Mapa de reuniones"
+            className={`sidebar-menu-option ${estiloOpcion("MapaFamilias")}`}
+          >
+            <MapPin size={18} aria-hidden="true" />
+            <span className="sidebar-label">Mapa de reuniones</span>
           </button>
         </section>
       </aside>

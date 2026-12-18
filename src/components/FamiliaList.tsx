@@ -182,14 +182,12 @@ export default function FamiliaList({
         telefono: editando.telefono,
         direccion: editando.direccion,
         fechaInicio: editando.fechaInicio,
-        primerMesASL: editando.primerMesASL ?? 5,
+        primerMesASL: editando.primerMesASL ?? 4,
         ninoSano: editando.ninoSano,
         ninoSanoAcreditado:
           editando.ninoSano && editando.ninoSanoAcreditado,
         fechaInicioAcreditacionNinoSano:
-          editando.ninoSano &&
-          !editando.ninoSanoAcreditado &&
-          editando.fechaInicioAcreditacionNinoSano
+          editando.ninoSano && editando.fechaInicioAcreditacionNinoSano
             ? editando.fechaInicioAcreditacionNinoSano
             : undefined,
       });
@@ -557,7 +555,7 @@ export default function FamiliaList({
                             <label className="block text-sm">
                               Primer mes de visita ASL
                               <select
-                                value={editando.primerMesASL ?? 5}
+                                value={editando.primerMesASL ?? 4}
                                 onChange={(e) => {
                                   const valor = e.target.value;
                                   setEditando({
@@ -568,8 +566,8 @@ export default function FamiliaList({
                                 }}
                                 className="mt-1 block w-full rounded-lg bg-zinc-800 p-2"
                               >
-                                <option value={4}>Mes 4</option>
-                                <option value={5}>Mes 5 (predeterminado)</option>
+                                <option value={4}>Mes 4 (predeterminado)</option>
+                                <option value={5}>Mes 5</option>
                                 <option value={6}>Mes 6</option>
                               </select>
                             </label>
@@ -611,36 +609,34 @@ export default function FamiliaList({
                                     }
                                     className="h-4 w-4 accent-emerald-600"
                                   />
-                                  Acreditó Niño sano
+                                  Acreditación 1 lista
                                 </label>
 
-                                {!editando.ninoSanoAcreditado && (
-                                  <label className="block text-sm">
-                                    Inicio del período de acreditación
-                                    <input
-                                      type="date"
-                                      value={
-                                        editando.fechaInicioAcreditacionNinoSano ??
-                                        ""
-                                      }
-                                      onChange={(e) =>
-                                        setEditando({
-                                          ...editando,
-                                          fechaInicioAcreditacionNinoSano:
-                                            e.target.value || undefined,
-                                        })
-                                      }
-                                      onClick={(e) =>
-                                        e.currentTarget.showPicker?.()
-                                      }
-                                      style={{ colorScheme: "dark" }}
-                                      className="mt-1 block w-full rounded-lg bg-zinc-800 p-2"
-                                    />
-                                    <span className="mt-1 block text-xs text-zinc-400">
-                                      El vencimiento se calcula dos meses después.
-                                    </span>
-                                  </label>
-                                )}
+                                <label className="block text-sm">
+                                  Inicio del período · Acreditación 1
+                                  <input
+                                    type="date"
+                                    value={
+                                      editando.fechaInicioAcreditacionNinoSano ??
+                                      ""
+                                    }
+                                    onChange={(e) =>
+                                      setEditando({
+                                        ...editando,
+                                        fechaInicioAcreditacionNinoSano:
+                                          e.target.value || undefined,
+                                      })
+                                    }
+                                    onClick={(e) =>
+                                      e.currentTarget.showPicker?.()
+                                    }
+                                    style={{ colorScheme: "dark" }}
+                                    className="mt-1 block w-full rounded-lg bg-zinc-800 p-2"
+                                  />
+                                  <span className="mt-1 block text-xs text-zinc-400">
+                                    El vencimiento se calcula dos meses después.
+                                  </span>
+                                </label>
                               </>
                             )}
 

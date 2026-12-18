@@ -103,6 +103,39 @@
   display: none;
 }
 
+.leaflet-popup.map-family-popup {
+  --map-family-popup-color: #f4f4f5;
+}
+
+.leaflet-popup.map-family-popup-stage-1 {
+  --map-family-popup-color: #ddd6fe;
+}
+
+.leaflet-popup.map-family-popup-stage-2 {
+  --map-family-popup-color: #fce7a8;
+}
+
+.leaflet-popup.map-family-popup-stage-3 {
+  --map-family-popup-color: #cfe4f8;
+}
+
+.leaflet-popup.map-family-popup-stage-4 {
+  --map-family-popup-color: #d8ccf1;
+}
+
+.leaflet-popup.map-family-popup .leaflet-popup-content-wrapper,
+.leaflet-popup.map-family-popup .leaflet-popup-tip {
+  background-color: var(--map-family-popup-color) !important;
+}
+
+.leaflet-popup.map-family-popup .leaflet-popup-content-wrapper {
+  padding: 0 !important;
+}
+
+.leaflet-popup.map-family-popup .leaflet-popup-content {
+  margin: 0 !important;
+}
+
 .sidebar-shell {
   container-name: sidebar;
   container-type: inline-size;

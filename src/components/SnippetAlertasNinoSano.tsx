@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Heart } from "lucide-react";
 import { leerFamilias, type Familia } from "../utils/familias";
 import {
-  calcularAlertaNinoSano,
+  calcularAlertasNinoSano,
   type AlertaNinoSano,
 } from "../utils/rutaRegular";
 
@@ -100,8 +100,7 @@ export default function SnippetAlertasNinoSano({
   const alertas = useMemo(
     () =>
       familias
-        .map((familia) => calcularAlertaNinoSano(familia, fechaActual))
-        .filter((alerta): alerta is AlertaNinoSano => alerta !== null)
+        .flatMap((familia) => calcularAlertasNinoSano(familia, fechaActual))
         .sort(
           (a, b) =>
             (a.diasRestantes ?? Number.MAX_SAFE_INTEGER) -
@@ -150,7 +149,7 @@ export default function SnippetAlertasNinoSano({
                 const nivel = estiloNivel(alerta);
                 return (
                   <button
-                    key={alerta.familia.id}
+                    key={`${alerta.familia.id}:${alerta.id}`}
                     type="button"
                     onClick={() => {
                       onSeleccionarFamilia(alerta.familia.id);
@@ -163,7 +162,7 @@ export default function SnippetAlertasNinoSano({
                         {alerta.familia.nombre}
                       </span>
                       <span className={`block truncate text-[10px] ${nivel.detalle}`}>
-                        Acreditación Niño sano · {nivel.nombre}
+                        {alerta.nombre} · {nivel.nombre}
                       </span>
                     </span>
                     <span className={`shrink-0 text-[10px] ${nivel.detalle}`}>

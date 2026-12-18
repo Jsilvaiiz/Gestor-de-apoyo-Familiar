@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { estiloFondoCortina, obtenerFondoCortina } from "../utils/fondoCortina";
 import "./LoginScreen.css";
 
 interface CortinaBloqueoProps {
@@ -8,10 +9,20 @@ interface CortinaBloqueoProps {
 function CortinaBloqueo({ onDesbloquear }: CortinaBloqueoProps) {
   const [horaActual, setHoraActual] = useState(() => new Date());
   const [abierta, setAbierta] = useState(false);
+  const [fondoCortina, setFondoCortina] = useState<string | null>(null);
+  const [errorFondo, setErrorFondo] = useState("");
 
   useEffect(() => {
     const timer = window.setInterval(() => setHoraActual(new Date()), 1000);
     return () => window.clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    try {
+      setFondoCortina(obtenerFondoCortina());
+    } catch (error) {
+      setErrorFondo(`No se pudo leer el fondo guardado: ${String(error)}`);
+    }
   }, []);
 
   useEffect(() => {
@@ -37,13 +48,13 @@ function CortinaBloqueo({ onDesbloquear }: CortinaBloqueoProps) {
 
   useEffect(() => {
     if (!abierta) return;
-    const timer = window.setTimeout(onDesbloquear, 850);
+    const timer = window.setTimeout(onDesbloquear, 950);
     return () => window.clearTimeout(timer);
   }, [abierta, onDesbloquear]);
 
   return (
     <div
-      className="login-shell"
+      className="login-shell lock-screen-shell"
       role="dialog"
       aria-modal="true"
       aria-label="Pantalla de bloqueo por inactividad"
@@ -52,6 +63,7 @@ function CortinaBloqueo({ onDesbloquear }: CortinaBloqueoProps) {
         type="button"
         autoFocus
         className={`login-cover${abierta ? " login-cover-open" : ""}`}
+        style={estiloFondoCortina(fondoCortina)}
         aria-label="Deslizar para volver a la aplicación"
         onClick={() => setAbierta(true)}
       >
@@ -71,9 +83,12 @@ function CortinaBloqueo({ onDesbloquear }: CortinaBloqueoProps) {
               year: "numeric",
             })}
           </span>
-          <span className="login-cover-hint">
-            Pulsa una tecla para continuar
-          </span>
+          {errorFondo && (
+            <span className="login-error" role="alert">
+              {errorFondo}
+            </span>
+          )}
+          <span className="login-cover-hint">Pulsa una tecla para continuar</span>
         </span>
       </button>
     </div>

@@ -9,6 +9,7 @@ import {
   ArrowLeft,
   CalendarDays,
   Check,
+  MapPin,
   MessageSquare,
   Pencil,
   Plus,
@@ -18,15 +19,18 @@ import {
   X,
 } from "lucide-react";
 import {
+  agregarObservacionFamilia,
   editarObservacionFamilia,
   agregarObservacionVisitaFamilia,
   editarFamilia,
   editarObservacionVisitaFamilia,
   leerFamilias,
+  obtenerEstadoAcreditacionNinoSano,
   type Familia,
   type Observacion,
 } from "../utils/familias";
-import { leerEtiquetas, type Etiqueta } from "../utils/etiquetas";
+import FamiliaEtiquetas from "./FamiliaEtiquetas";
+import SelectorUbicacionFamilia from "./SelectorUbicacionFamilia";
 import {
   calcularAlertaNinoSano,
   calcularSesionesRutaRegular,
@@ -37,6 +41,7 @@ import {
 interface FamiliaDetalleProps {
   familiaId: string;
   onVolver: () => void;
+  onVerUbicacionFamilia: (familiaId: string) => void;
 }
 
 interface BorradorComentario {
@@ -46,7 +51,7 @@ interface BorradorComentario {
 }
 
 interface BorradorObservacionFamilia {
-  observacionId: string;
+  observacionId: string | null;
   texto: string;
 }
 
@@ -125,9 +130,9 @@ function fechasOriginales(sesion: SesionProgramada): string[] {
 export default function FamiliaDetalle({
   familiaId,
   onVolver,
+  onVerUbicacionFamilia,
 }: FamiliaDetalleProps) {
   const [familia, setFamilia] = useState<Familia | null>(null);
-  const [etiquetas, setEtiquetas] = useState<Etiqueta[]>([]);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState("");
   const [borrador, setBorrador] = useState<BorradorComentario | null>(null);
@@ -154,16 +159,12 @@ export default function FamiliaDetalle({
     async (mostrarCarga = true) => {
       if (mostrarCarga) setCargando(true);
       try {
-        const [familias, catalogoEtiquetas] = await Promise.all([
-          leerFamilias(),
-          leerEtiquetas(),
-        ]);
+        const familias = await leerFamilias();
         const encontrada = familias.find((item) => item.id === familiaId);
         if (!encontrada) {
           throw new Error("No se encontró la familia solicitada");
         }
         setFamilia(encontrada);
-        setEtiquetas(catalogoEtiquetas);
         setError("");
       } catch (cause) {
         setError(`No se pudo cargar la ficha familiar: ${String(cause)}`);
@@ -178,10 +179,8 @@ export default function FamiliaDetalle({
     void cargarDatos();
     const actualizar = () => void cargarDatos(false);
     window.addEventListener("familias-actualizadas", actualizar);
-    window.addEventListener("etiquetas-actualizadas", actualizar);
     return () => {
       window.removeEventListener("familias-actualizadas", actualizar);
-      window.removeEventListener("etiquetas-actualizadas", actualizar);
     };
   }, [cargarDatos]);
 
@@ -200,15 +199,6 @@ export default function FamiliaDetalle({
   const visitasRealizadas = visitas.filter((sesion) => sesion.realizada);
   const visitasVisibles =
     pestañaVisitas === "pendientes" ? visitasPendientes : visitasRealizadas;
-
-  const nombresEtiquetas = (familia?.etiquetas ?? []).map((valor) => {
-    const etiqueta = etiquetas.find(
-      (item) =>
-        item.id === valor ||
-        item.nombre.toLowerCase() === valor.toLowerCase()
-    );
-    return etiqueta?.nombre ?? valor;
-  });
 
   function iniciarComentario(
     sesion: SesionProgramada,
@@ -234,11 +224,17 @@ export default function FamiliaDetalle({
     setGuardandoObservacionFamilia(true);
     setErrorObservacionFamilia("");
     try {
-      const familiaActualizada = await editarObservacionFamilia(
-        familia.id,
-        borradorObservacionFamilia.observacionId,
-        borradorObservacionFamilia.texto
-      );
+      const familiaActualizada =
+        borradorObservacionFamilia.observacionId === null
+          ? await agregarObservacionFamilia(
+              familia.id,
+              borradorObservacionFamilia.texto
+            )
+          : await editarObservacionFamilia(
+              familia.id,
+              borradorObservacionFamilia.observacionId,
+              borradorObservacionFamilia.texto
+            );
       setFamilia(familiaActualizada);
       setBorradorObservacionFamilia(null);
     } catch (cause) {
@@ -337,6 +333,17 @@ export default function FamiliaDetalle({
       );
       return;
     }
+    if (
+      borradorInformacion.ninoSano &&
+      borradorInformacion.acreditacionesAdicionalesNinoSano?.some(
+        (acreditacion) => !acreditacion.fechaInicio
+      )
+    ) {
+      setErrorInformacion(
+        "Ingresa la fecha de inicio de cada acreditación."
+      );
+      return;
+    }
 
     setGuardandoInformacion(true);
     setErrorInformacion("");
@@ -355,16 +362,17 @@ export default function FamiliaDetalle({
         direccion: borradorInformacion.direccion.trim(),
         fechaInicio: borradorInformacion.fechaInicio || undefined,
         fechasAcompanamiento: borradorInformacion.fechasAcompanamiento,
-        primerMesASL: borradorInformacion.primerMesASL ?? 5,
+        primerMesASL: borradorInformacion.primerMesASL ?? 4,
         ninoSano: borradorInformacion.ninoSano,
         ninoSanoAcreditado:
           borradorInformacion.ninoSano &&
           borradorInformacion.ninoSanoAcreditado,
-        fechaInicioAcreditacionNinoSano:
-          borradorInformacion.ninoSano &&
-          !borradorInformacion.ninoSanoAcreditado
-            ? borradorInformacion.fechaInicioAcreditacionNinoSano
-            : undefined,
+        fechaInicioAcreditacionNinoSano: borradorInformacion.ninoSano
+          ? borradorInformacion.fechaInicioAcreditacionNinoSano
+          : undefined,
+        acreditacionesAdicionalesNinoSano: borradorInformacion.ninoSano
+          ? borradorInformacion.acreditacionesAdicionalesNinoSano ?? []
+          : undefined,
       };
       await editarFamilia(familiaActualizada);
       setFamilia(familiaActualizada);
@@ -401,7 +409,9 @@ export default function FamiliaDetalle({
   }
 
   const alertaAcreditacion = calcularAlertaNinoSano(familia);
-  const colorEstadoTicket = familia.ninoSanoAcreditado
+  const estadoAcreditacion = obtenerEstadoAcreditacionNinoSano(familia);
+  const acreditacionPendiente = estadoAcreditacion === "Pendiente";
+  const colorEstadoTicket = !acreditacionPendiente
     ? "text-emerald-300"
     : alertaAcreditacion?.nivel === "prioridad" ||
         alertaAcreditacion?.nivel === "roja"
@@ -474,7 +484,27 @@ export default function FamiliaDetalle({
           </div>
           <div>
             <dt className="text-xs uppercase tracking-wide text-zinc-500">Dirección</dt>
-            <dd className="mt-1 text-sm text-zinc-200">{familia.direccion || "Sin información"}</dd>
+            <dd className="mt-1 text-sm text-zinc-200">
+              <p>{familia.direccion || "Sin información"}</p>
+              <button
+                type="button"
+                onClick={() => {
+                  if (familia.ubicacion) {
+                    onVerUbicacionFamilia(familia.id);
+                    return;
+                  }
+                  document
+                    .getElementById("ubicacion-familia")
+                    ?.scrollIntoView({ behavior: "smooth", block: "center" });
+                }}
+                className="mt-2 inline-flex items-center gap-1 !border-0 !bg-transparent !p-0 !text-xs !text-sky-300 !shadow-none hover:!text-sky-200"
+              >
+                <MapPin size={13} aria-hidden="true" />
+                {familia.ubicacion
+                  ? "Ver ubicación en el mapa"
+                  : "Marcar domicilio en el mapa"}
+              </button>
+            </dd>
           </div>
           <div>
             <dt className="text-xs uppercase tracking-wide text-zinc-500">ID de familia en la planilla</dt>
@@ -499,15 +529,7 @@ export default function FamiliaDetalle({
           <div>
             <dt className="text-xs uppercase tracking-wide text-zinc-500">Primer mes ASL</dt>
             <dd className="mt-1 text-sm text-zinc-200">
-              Mes {familia.primerMesASL ?? 5}
-            </dd>
-          </div>
-          <div className="sm:col-span-2 lg:col-span-3">
-            <dt className="text-xs uppercase tracking-wide text-zinc-500">Etiquetas</dt>
-            <dd className="mt-1 text-sm text-zinc-200">
-              {nombresEtiquetas.length > 0
-                ? nombresEtiquetas.join(" · ")
-                : "Sin etiquetas"}
+              Mes {familia.primerMesASL ?? 4}
             </dd>
           </div>
         </dl>
@@ -550,7 +572,7 @@ export default function FamiliaDetalle({
                 Acreditación Niño sano
               </h3>
               <p className={`mt-1 text-sm ${colorEstadoTicket}`}>
-                {familia.ninoSanoAcreditado
+                {!acreditacionPendiente
                   ? "Listo"
                   : alertaAcreditacion?.nivel === "prioridad"
                     ? "Urgente"
@@ -559,10 +581,10 @@ export default function FamiliaDetalle({
                       : alertaAcreditacion?.nivel === "amarilla"
                         ? "Alerta amarilla"
                         : "Pendiente"}
-                {!familia.ninoSanoAcreditado &&
+                {acreditacionPendiente &&
                   alertaAcreditacion?.fechaLimite &&
                   ` · Vence ${formatearFecha(alertaAcreditacion.fechaLimite)}`}
-                {!familia.ninoSanoAcreditado &&
+                {acreditacionPendiente &&
                   alertaAcreditacion &&
                   !alertaAcreditacion.fechaInicio &&
                   " · Falta registrar la fecha de inicio"}
@@ -600,6 +622,13 @@ export default function FamiliaDetalle({
           </div>
         )}
       </section>
+
+      <FamiliaEtiquetas
+        familia={familia}
+        onActualizar={() => void cargarDatos(false)}
+      />
+
+      <SelectorUbicacionFamilia familia={familia} />
 
       {borradorInformacion && (
         <div
@@ -727,7 +756,7 @@ export default function FamiliaDetalle({
               <label className="block text-sm text-zinc-300">
                 Primer mes de visita ASL
                 <select
-                  value={borradorInformacion.primerMesASL ?? 5}
+                  value={borradorInformacion.primerMesASL ?? 4}
                   onChange={(event) => {
                     const valor = event.target.value;
                     actualizarBorradorInformacion({
@@ -737,8 +766,8 @@ export default function FamiliaDetalle({
                   }}
                   className="mt-1 block w-full border border-zinc-700 bg-zinc-800 p-2 text-white"
                 >
-                  <option value={4}>Mes 4</option>
-                  <option value={5}>Mes 5 (predeterminado)</option>
+                  <option value={4}>Mes 4 (predeterminado)</option>
+                  <option value={5}>Mes 5</option>
                   <option value={6}>Mes 6</option>
                 </select>
               </label>
@@ -828,34 +857,128 @@ export default function FamiliaDetalle({
                       }
                       className="h-4 w-4 accent-emerald-600"
                     />
-                    Acreditación Niño sano lista
+                    Acreditación 1 lista
                   </label>
-                  {!borradorInformacion.ninoSanoAcreditado && (
-                    <label className="block text-sm text-zinc-300">
-                      Inicio del período de acreditación
-                      <input
-                        type="date"
-                        value={
-                          borradorInformacion.fechaInicioAcreditacionNinoSano ??
-                          ""
-                        }
-                        onChange={(event) =>
-                          actualizarBorradorInformacion({
-                            fechaInicioAcreditacionNinoSano:
-                              event.target.value || undefined,
-                          })
-                        }
-                        onClick={(event) =>
-                          event.currentTarget.showPicker?.()
-                        }
-                        style={{ colorScheme: "dark" }}
-                        className="mt-1 block w-full border border-zinc-700 bg-zinc-800 p-2 text-white"
-                      />
-                      <span className="mt-1 block text-xs text-zinc-500">
-                        El vencimiento se calcula dos meses después.
-                      </span>
-                    </label>
-                  )}
+                  <label className="block text-sm text-zinc-300">
+                    Inicio del período · Acreditación 1
+                    <input
+                      type="date"
+                      value={
+                        borradorInformacion.fechaInicioAcreditacionNinoSano ??
+                        ""
+                      }
+                      onChange={(event) =>
+                        actualizarBorradorInformacion({
+                          fechaInicioAcreditacionNinoSano:
+                            event.target.value || undefined,
+                        })
+                      }
+                      onClick={(event) =>
+                        event.currentTarget.showPicker?.()
+                      }
+                      style={{ colorScheme: "dark" }}
+                      className="mt-1 block w-full border border-zinc-700 bg-zinc-800 p-2 text-white"
+                    />
+                    <span className="mt-1 block text-xs text-zinc-500">
+                      El vencimiento se calcula dos meses después.
+                    </span>
+                  </label>
+                  {(borradorInformacion.acreditacionesAdicionalesNinoSano ??
+                    []).map((acreditacion, indice) => (
+                    <div
+                      key={indice}
+                      className="space-y-3"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <label className="flex items-center gap-2 text-sm text-zinc-300">
+                          <input
+                            type="checkbox"
+                            checked={acreditacion.acreditada}
+                            onChange={(event) =>
+                              actualizarBorradorInformacion({
+                                acreditacionesAdicionalesNinoSano: (
+                                  borradorInformacion.acreditacionesAdicionalesNinoSano ??
+                                  []
+                                ).map((actual, actualIndice) =>
+                                  actualIndice === indice
+                                    ? {
+                                        ...actual,
+                                        acreditada: event.target.checked,
+                                      }
+                                    : actual
+                                ),
+                              })
+                            }
+                            className="h-4 w-4 accent-emerald-600"
+                          />
+                          Acreditación {indice + 2} lista
+                        </label>
+                        <button
+                          type="button"
+                          aria-label={`Quitar acreditación ${indice + 2}`}
+                          onClick={() =>
+                            actualizarBorradorInformacion({
+                              acreditacionesAdicionalesNinoSano: (
+                                borradorInformacion.acreditacionesAdicionalesNinoSano ??
+                                []
+                              ).filter(
+                                (_, actualIndice) => actualIndice !== indice
+                              ),
+                            })
+                          }
+                          className="!border-0 !bg-transparent !p-1 !text-zinc-400 !shadow-none hover:!text-red-300"
+                        >
+                          <X size={15} aria-hidden="true" />
+                        </button>
+                      </div>
+                      <label className="block text-sm text-zinc-300">
+                        Inicio del período · Acreditación {indice + 2}
+                        <input
+                          type="date"
+                          value={acreditacion.fechaInicio}
+                          onChange={(event) =>
+                            actualizarBorradorInformacion({
+                              acreditacionesAdicionalesNinoSano: (
+                                borradorInformacion.acreditacionesAdicionalesNinoSano ??
+                                []
+                              ).map((actual, actualIndice) =>
+                                actualIndice === indice
+                                  ? {
+                                      ...actual,
+                                      fechaInicio: event.target.value,
+                                    }
+                                  : actual
+                              ),
+                            })
+                          }
+                          onClick={(event) =>
+                            event.currentTarget.showPicker?.()
+                          }
+                          style={{ colorScheme: "dark" }}
+                          className="mt-1 block w-full border border-zinc-700 bg-zinc-800 p-2 text-white"
+                        />
+                        <span className="mt-1 block text-xs text-zinc-500">
+                          El vencimiento se calcula dos meses después.
+                        </span>
+                      </label>
+                    </div>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={() =>
+                      actualizarBorradorInformacion({
+                        acreditacionesAdicionalesNinoSano: [
+                          ...(borradorInformacion.acreditacionesAdicionalesNinoSano ??
+                            []),
+                          { fechaInicio: "", acreditada: false },
+                        ],
+                      })
+                    }
+                    className="inline-flex items-center gap-1 !border-0 !bg-transparent !px-0 !py-1 !text-sm !text-sky-300 !shadow-none hover:!text-sky-200"
+                  >
+                    <Plus size={16} aria-hidden="true" />
+                    Agregar acreditación
+                  </button>
                 </div>
               )}
             </section>
@@ -895,39 +1018,115 @@ export default function FamiliaDetalle({
           <h2 id="observaciones-familia" className="border-l-2 border-[var(--accent-button)] pl-3 text-lg font-bold tracking-wide text-white">
             Observaciones de la familia
           </h2>
-          <button
-            type="button"
-            onClick={() =>
-              setModoEdicionObservaciones((modoActual) => !modoActual)
-            }
-            disabled={
-              (familia.observaciones ?? []).length === 0 ||
-              guardandoObservacionFamilia ||
-              borradorObservacionFamilia !== null
-            }
-            aria-pressed={modoEdicionObservaciones}
-            title={
-              modoEdicionObservaciones
-                ? "Terminar de modificar observaciones"
-                : "Modificar observaciones de la familia"
-            }
-            aria-label={
-              modoEdicionObservaciones
-                ? "Terminar de modificar observaciones"
-                : "Modificar observaciones de la familia"
-            }
-            className="!inline-flex !h-8 !w-8 !shrink-0 !items-center !justify-center !rounded-none !border-0 !bg-transparent !p-0 !text-zinc-400 !shadow-none hover:!bg-zinc-800 hover:!text-white focus-visible:!ring-1 focus-visible:!ring-zinc-500 disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            <Pencil size={16} aria-hidden="true" />
-          </button>
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => {
+                setBorradorObservacionFamilia({
+                  observacionId: null,
+                  texto: "",
+                });
+                setErrorObservacionFamilia("");
+              }}
+              disabled={
+                guardandoObservacionFamilia ||
+                borradorObservacionFamilia !== null
+              }
+              className="!inline-flex !items-center !gap-1 !border-0 !bg-transparent !px-1 !py-1 !text-sm !text-sky-300 !shadow-none hover:!text-sky-200 disabled:opacity-50"
+            >
+              <Plus size={16} aria-hidden="true" />
+              Agregar observación
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                setModoEdicionObservaciones((modoActual) => !modoActual)
+              }
+              disabled={
+                (familia.observaciones ?? []).length === 0 ||
+                guardandoObservacionFamilia ||
+                borradorObservacionFamilia !== null
+              }
+              aria-pressed={modoEdicionObservaciones}
+              title={
+                modoEdicionObservaciones
+                  ? "Terminar de modificar observaciones"
+                  : "Modificar observaciones de la familia"
+              }
+              aria-label={
+                modoEdicionObservaciones
+                  ? "Terminar de modificar observaciones"
+                  : "Modificar observaciones de la familia"
+              }
+              className="!inline-flex !h-8 !w-8 !shrink-0 !items-center !justify-center !rounded-none !border-0 !bg-transparent !p-0 !text-zinc-400 !shadow-none hover:!bg-zinc-800 hover:!text-white focus-visible:!ring-1 focus-visible:!ring-zinc-500 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <Pencil size={16} aria-hidden="true" />
+            </button>
+          </div>
         </div>
         {errorObservacionFamilia && (
           <p role="alert" className="mb-3 text-sm text-red-300">
             {errorObservacionFamilia}
           </p>
         )}
+        {borradorObservacionFamilia?.observacionId === null && (
+          <form
+            className="mb-4"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void guardarObservacionFamiliar();
+            }}
+          >
+            <label
+              className="sr-only"
+              htmlFor="nueva-observacion-familia"
+            >
+              Nueva observación familiar
+            </label>
+            <textarea
+              id="nueva-observacion-familia"
+              autoFocus
+              maxLength={2000}
+              rows={3}
+              value={borradorObservacionFamilia.texto}
+              onChange={(event) =>
+                setBorradorObservacionFamilia({
+                  ...borradorObservacionFamilia,
+                  texto: event.target.value,
+                })
+              }
+              className="w-full border border-zinc-700 bg-neutral-900 px-3 py-2 text-sm text-zinc-100 outline-none focus:border-zinc-500"
+            />
+            <div className="mt-2 flex items-center gap-2">
+              <button
+                type="submit"
+                disabled={guardandoObservacionFamilia}
+                className="!inline-flex !items-center !gap-2 !border-0 !bg-zinc-200 !px-3 !py-1.5 !text-sm !text-zinc-900 !shadow-none hover:!bg-white disabled:opacity-50"
+              >
+                <Save size={14} aria-hidden="true" />
+                {guardandoObservacionFamilia ? "Guardando…" : "Guardar"}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setBorradorObservacionFamilia(null);
+                  setErrorObservacionFamilia("");
+                }}
+                disabled={guardandoObservacionFamilia}
+                className="!inline-flex !items-center !gap-2 !border-0 !bg-transparent !px-3 !py-1.5 !text-sm !text-zinc-400 !shadow-none hover:!text-white disabled:opacity-50"
+              >
+                <X size={14} aria-hidden="true" />
+                Cancelar
+              </button>
+            </div>
+          </form>
+        )}
         {(familia.observaciones ?? []).length === 0 ? (
-          <p className="text-sm text-zinc-500">Sin observaciones generales.</p>
+          borradorObservacionFamilia?.observacionId === null ? null : (
+            <p className="text-sm text-zinc-500">
+              Sin observaciones generales.
+            </p>
+          )
         ) : (
           <ul className="divide-y divide-zinc-800">
             {[...(familia.observaciones ?? [])]

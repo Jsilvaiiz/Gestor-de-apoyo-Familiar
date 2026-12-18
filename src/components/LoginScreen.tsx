@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { LockKeyhole, X } from "lucide-react";
+import { estiloFondoCortina, obtenerFondoCortina } from "../utils/fondoCortina";
 import "./LoginScreen.css";
 
 const STORAGE_KEY = "gestor-usuarios-v2";
@@ -87,6 +88,7 @@ function LoginScreen({
   const [confirmacion, setConfirmacion] = useState("");
   const [error, setError] = useState("");
   const [cargando, setCargando] = useState(true);
+  const [fondoCortina, setFondoCortina] = useState<string | null>(null);
 
   useEffect(() => {
     const timer = window.setInterval(() => setHoraActual(new Date()), 1000);
@@ -102,6 +104,17 @@ function LoginScreen({
     }
 
     return () => window.clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    try {
+      setFondoCortina(obtenerFondoCortina());
+    } catch (e) {
+      setError(
+        "No se pudo leer el fondo guardado: " +
+          (e instanceof Error ? e.message : String(e))
+      );
+    }
   }, []);
 
   useEffect(() => {
@@ -214,7 +227,7 @@ function LoginScreen({
   }
 
   return (
-    <div className="login-shell">
+    <div className="login-shell" style={estiloFondoCortina(fondoCortina)}>
       <section className="login-panel" aria-label="Inicio de sesión">
         {pantalla === "seleccion" && (
           <>
@@ -364,6 +377,7 @@ function LoginScreen({
       <button
         type="button"
         className={`login-cover${portadaAbierta ? " login-cover-open" : ""}`}
+        style={estiloFondoCortina(fondoCortina)}
         aria-label="Deslizar para mostrar el inicio de sesión"
         onClick={() => setPortadaAbierta(true)}
       >

@@ -48,6 +48,8 @@ export type NivelAlertaNinoSano =
 
 export interface AlertaNinoSano {
   familia: Familia
+  id: string
+  nombre: string
   fechaInicio: Date | null
   fechaLimite: Date | null
   diasRestantes: number | null
@@ -106,16 +108,17 @@ export function obtenerFechaLimiteAcreditacionNinoSano(
   return inicio ? sumarMeses(inicio, 2) : null
 }
 
-export function calcularAlertaNinoSano(
+function calcularAlertaDeAcreditacionNinoSano(
   familia: Familia,
+  id: string,
+  nombre: string,
+  acreditada: boolean,
+  fechaInicioClave: string | undefined,
   fechaActual = new Date()
 ): AlertaNinoSano | null {
-  if (!familia.ninoSano || familia.ninoSanoAcreditado) {
-    return null
-  }
-
-  const fechaInicio = familia.fechaInicioAcreditacionNinoSano
-    ? parseDateKey(familia.fechaInicioAcreditacionNinoSano)
+  if (acreditada) return null
+  const fechaInicio = fechaInicioClave
+    ? parseDateKey(fechaInicioClave)
     : null
 
   const hoy = new Date(
@@ -143,7 +146,51 @@ export function calcularAlertaNinoSano(
     else if (hoy >= fechaInicioAmarilla) nivel = 'amarilla'
   }
 
-  return { familia, fechaInicio, fechaLimite, diasRestantes, nivel }
+  return { familia, id, nombre, fechaInicio, fechaLimite, diasRestantes, nivel }
+}
+
+export function calcularAlertasNinoSano(
+  familia: Familia,
+  fechaActual = new Date()
+): AlertaNinoSano[] {
+  if (!familia.ninoSano) return []
+
+  const alertas = [
+    calcularAlertaDeAcreditacionNinoSano(
+      familia,
+      'acreditacion-1',
+      'Acreditación 1',
+      familia.ninoSanoAcreditado,
+      familia.fechaInicioAcreditacionNinoSano,
+      fechaActual
+    ),
+    ...(familia.acreditacionesAdicionalesNinoSano ?? []).map(
+      (acreditacion, indice) =>
+        calcularAlertaDeAcreditacionNinoSano(
+          familia,
+          `acreditacion-${indice + 2}`,
+          `Acreditación ${indice + 2}`,
+          acreditacion.acreditada,
+          acreditacion.fechaInicio,
+          fechaActual
+        )
+    ),
+  ]
+
+  return alertas
+    .filter((alerta): alerta is AlertaNinoSano => alerta !== null)
+    .sort(
+      (a, b) =>
+        (a.diasRestantes ?? Number.MAX_SAFE_INTEGER) -
+        (b.diasRestantes ?? Number.MAX_SAFE_INTEGER)
+    )
+}
+
+export function calcularAlertaNinoSano(
+  familia: Familia,
+  fechaActual = new Date()
+): AlertaNinoSano | null {
+  return calcularAlertasNinoSano(familia, fechaActual)[0] ?? null
 }
 
 function obtenerNumeroMes(fechaInicio: Date, fecha: Date) {
@@ -286,7 +333,7 @@ export function calcularSesionesRutaRegular(
       'APS'
     )
 
-    const mesesASL = [familia.primerMesASL ?? 5, 8, 13, 19, 24] as const
+    const mesesASL = [familia.primerMesASL ?? 4, 8, 13, 19, 24] as const
     for (const numeroMes of mesesASL) {
       const fechaASL = sumarMeses(fechaInicio, numeroMes - 1)
       agregarSesion(

@@ -13,6 +13,10 @@
   color: var(--text-primary);
 }
 
+.lock-screen-shell {
+  background: transparent;
+}
+
 .login-panel {
   width: min(440px, calc(100vw - 36px));
   max-height: calc(100vh - 40px);
@@ -201,7 +205,9 @@
     linear-gradient(145deg, #080d14 0%, #111c2a 48%, #080d14 100%);
   color: #fff;
   box-shadow: none;
-  transition: transform 800ms cubic-bezier(0.7, 0, 0.2, 1);
+  transition:
+    transform 900ms cubic-bezier(0.7, 0, 0.2, 1),
+    opacity 900ms ease;
 }
 
 .login-cover:hover,
@@ -214,6 +220,7 @@
 
 .login-cover-open {
   transform: translateY(-100%);
+  opacity: 0.92;
   pointer-events: none;
 }
 

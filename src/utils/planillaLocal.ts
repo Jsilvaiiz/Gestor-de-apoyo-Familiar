@@ -359,7 +359,7 @@ export async function obtenerClavesFechaPlanillaSesion(
 
   if (sesion.esASL) {
     const mesesASL = [
-      sesion.familia.primerMesASL ?? 5,
+      sesion.familia.primerMesASL ?? 4,
       8,
       13,
       19,

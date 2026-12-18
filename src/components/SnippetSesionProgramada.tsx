@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import {
   Check,
   MessageSquare,
+  MapPin,
   Plus,
   RefreshCw,
   Tag,
@@ -101,6 +102,7 @@ interface SnippetSesionProgramadaProps {
   ) => void
   onFamiliaActualizada: (familia: Familia) => void
   onVerFichaFamilia: (familiaId: string) => void
+  onVerUbicacionFamilia: (familiaId: string) => void
   onCerrar: () => void
 }
 
@@ -114,6 +116,7 @@ export default function SnippetSesionProgramada({
   onClick,
   onFamiliaActualizada,
   onVerFichaFamilia,
+  onVerUbicacionFamilia,
   onCerrar,
 }: SnippetSesionProgramadaProps) {
   const anclaRef = useRef<HTMLDivElement>(null)
@@ -216,6 +219,7 @@ export default function SnippetSesionProgramada({
           etiquetas={etiquetas}
           onFamiliaActualizada={onFamiliaActualizada}
           onVerFichaFamilia={onVerFichaFamilia}
+          onVerUbicacionFamilia={onVerUbicacionFamilia}
           onCerrar={onCerrar}
         />,
         document.body
@@ -231,6 +235,7 @@ interface SesionPopoverProps {
   etiquetas: Etiqueta[]
   onFamiliaActualizada: (familia: Familia) => void
   onVerFichaFamilia: (familiaId: string) => void
+  onVerUbicacionFamilia: (familiaId: string) => void
   onCerrar: () => void
 }
 
@@ -241,6 +246,7 @@ function SesionPopover({
   etiquetas,
   onFamiliaActualizada,
   onVerFichaFamilia,
+  onVerUbicacionFamilia,
   onCerrar,
 }: SesionPopoverProps) {
   const tarjetaRef = useRef<HTMLDivElement>(null)
@@ -617,6 +623,19 @@ function SesionPopover({
             }`}
           >
             {sesion.realizada && <Check size={12} aria-hidden="true" />}
+          </button>
+        )}
+        {sesion.familia.ubicacion && (
+          <button
+            type="button"
+            aria-label={`Ver ubicación de ${sesion.familia.nombre} en el mapa`}
+            title="Ver ubicación en el mapa"
+            onClick={() =>
+              onVerUbicacionFamilia(sesion.familia.id)
+            }
+            className="flex h-6 w-6 shrink-0 items-center justify-center !rounded-full !border-0 !bg-transparent !p-0 !text-zinc-700 !shadow-none hover:!bg-black/10"
+          >
+            <MapPin size={14} aria-hidden="true" />
           </button>
         )}
       </div>
