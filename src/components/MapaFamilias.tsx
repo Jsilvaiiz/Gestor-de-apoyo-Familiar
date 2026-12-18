@@ -270,13 +270,7 @@ function MarcadorFamilia({
                 Grupo sugerido {numeroGrupo} · hasta {RADIO_GRUPO_KM} km
               </p>
             )}
-            <button
-              type="button"
-              onClick={() => onVerFichaFamilia(familia.id)}
-              className="!border-0 !bg-transparent !px-0 !py-1 !text-left !text-sky-800 !shadow-none hover:!text-sky-950"
-            >
-              Abrir ficha familiar
-            </button>
+
           </div>
         </div>
       </Popup>

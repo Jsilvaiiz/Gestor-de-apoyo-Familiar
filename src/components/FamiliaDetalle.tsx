@@ -143,8 +143,6 @@ export default function FamiliaDetalle({
   const [guardandoObservacionFamilia, setGuardandoObservacionFamilia] =
     useState(false);
   const [errorObservacionFamilia, setErrorObservacionFamilia] = useState("");
-  const [modoEdicionObservaciones, setModoEdicionObservaciones] =
-    useState(false);
   const [guardandoAcreditacion, setGuardandoAcreditacion] = useState(false);
   const [errorAcreditacion, setErrorAcreditacion] = useState("");
   const [borradorInformacion, setBorradorInformacion] =
@@ -1028,39 +1026,15 @@ export default function FamiliaDetalle({
                 });
                 setErrorObservacionFamilia("");
               }}
+              title="Agregar observación"
+              aria-label="Agregar observación"
               disabled={
                 guardandoObservacionFamilia ||
                 borradorObservacionFamilia !== null
               }
-              className="!inline-flex !items-center !gap-1 !border-0 !bg-transparent !px-1 !py-1 !text-sm !text-sky-300 !shadow-none hover:!text-sky-200 disabled:opacity-50"
+              className="!inline-flex !h-8 !w-8 !shrink-0 !items-center !justify-center !rounded-none !border-0 !bg-transparent !p-0 !text-sky-300 !shadow-none hover:!bg-zinc-800 hover:!text-sky-200 focus-visible:!ring-1 focus-visible:!ring-zinc-500 disabled:cursor-not-allowed disabled:opacity-40"
             >
               <Plus size={16} aria-hidden="true" />
-              Agregar observación
-            </button>
-            <button
-              type="button"
-              onClick={() =>
-                setModoEdicionObservaciones((modoActual) => !modoActual)
-              }
-              disabled={
-                (familia.observaciones ?? []).length === 0 ||
-                guardandoObservacionFamilia ||
-                borradorObservacionFamilia !== null
-              }
-              aria-pressed={modoEdicionObservaciones}
-              title={
-                modoEdicionObservaciones
-                  ? "Terminar de modificar observaciones"
-                  : "Modificar observaciones de la familia"
-              }
-              aria-label={
-                modoEdicionObservaciones
-                  ? "Terminar de modificar observaciones"
-                  : "Modificar observaciones de la familia"
-              }
-              className="!inline-flex !h-8 !w-8 !shrink-0 !items-center !justify-center !rounded-none !border-0 !bg-transparent !p-0 !text-zinc-400 !shadow-none hover:!bg-zinc-800 hover:!text-white focus-visible:!ring-1 focus-visible:!ring-zinc-500 disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              <Pencil size={16} aria-hidden="true" />
             </button>
           </div>
         </div>
@@ -1146,23 +1120,22 @@ export default function FamiliaDetalle({
                         {formatearFechaObservacion(observacion.fechaCreacion)}
                       </time>
                     </div>
-                    {modoEdicionObservaciones && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setBorradorObservacionFamilia({
-                            observacionId: observacion.id,
-                            texto: observacion.texto,
-                          });
-                          setErrorObservacionFamilia("");
-                        }}
-                        title="Editar observación familiar"
-                        aria-label="Editar observación familiar"
-                        className="!inline-flex !h-7 !w-7 !shrink-0 !items-center !justify-center !rounded-none !border-0 !bg-transparent !p-0 !text-zinc-500 !shadow-none hover:!bg-zinc-800 hover:!text-white focus-visible:!ring-1 focus-visible:!ring-zinc-500"
-                      >
-                        <Pencil size={15} aria-hidden="true" />
-                      </button>
-                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setBorradorObservacionFamilia({
+                          observacionId: observacion.id,
+                          texto: observacion.texto,
+                        });
+                        setErrorObservacionFamilia("");
+                      }}
+                      disabled={guardandoObservacionFamilia}
+                      title="Editar observación familiar"
+                      aria-label="Editar observación familiar"
+                      className="!inline-flex !h-7 !w-7 !shrink-0 !items-center !justify-center !rounded-none !border-0 !bg-transparent !p-0 !text-zinc-500 !shadow-none hover:!bg-zinc-800 hover:!text-white focus-visible:!ring-1 focus-visible:!ring-zinc-500 disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      <Pencil size={15} aria-hidden="true" />
+                    </button>
                   </div>
                   {borradorObservacionFamilia?.observacionId ===
                     observacion.id && (
